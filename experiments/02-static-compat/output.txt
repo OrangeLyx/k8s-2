@@ -1,0 +1,136 @@
+# 2026-12-10 23:24 pytest
+54 passed in 0.25s
+
+# python -m compat.static --matrix
+image                               T4      A100    H100    GB300   
+vllm:0.6.3-cu124                    FAIL    WARN    PASS    FAIL    
+vllm:0.4.0-cu118                    WARN    PASS    PASS    FAIL    
+vllm:0.6.3-cu124-arm64              FAIL    FAIL    FAIL    WARN    
+vllm:0.10.1-cu129                   FAIL    WARN    WARN    PASS    
+trtllm:0.10-a100-engine             FAIL    PASS    FAIL    FAIL    
+sglang:0.3.0-cu124                  FAIL    WARN    PASS    FAIL    
+
+# python -m compat.static llama-3-8b-instruct
+model llama-3-8b-instruct  →  人选的卡: NVIDIA-A100-SXM4-80GB
+
+  [WARN] vllm:0.6.3-cu124  dtype=bf16
+      WARN driver    driver 535 supports CUDA 12.2 < image 12.4, same major → minor version compatibility (no PTX JIT, newer APIs may fail)
+
+  [WARN] vllm:0.10.1-cu129  dtype=bf16
+      WARN driver    driver 535 supports CUDA 12.2 < image 12.9, same major → minor version compatibility (no PTX JIT, newer APIs may fail)
+
+  [FAIL] vllm:0.4.0-cu118
+      FAIL framework vllm 0.4.0 < required 0.5.0
+
+  [FAIL] trtllm:0.10-a100-engine
+      FAIL framework model needs vllm, image is trtllm
+
+  [FAIL] sglang:0.3.0-cu124
+      WARN driver    driver 535 supports CUDA 12.2 < image 12.4, same major → minor version compatibility (no PTX JIT, newer APIs may fail)
+      FAIL framework model needs vllm, image is sglang
+
+  [FAIL] vllm:0.6.3-cu124-arm64
+      FAIL platform  node is linux/amd64, image only has linux/arm64 (exec format error)
+      WARN driver    driver 535 supports CUDA 12.2 < image 12.4, same major → minor version compatibility (no PTX JIT, newer APIs may fail)
+
+推荐: registry.internal/serving/vllm:0.6.3-cu124 (WARN)
+
+# python -m compat.static qwen2.5-7b-instruct
+model qwen2.5-7b-instruct  →  人选的卡: Tesla-T4
+
+  [WARN] vllm:0.4.0-cu118  dtype=fp16
+      WARN driver    driver 470 supports CUDA 11.4 < image 11.8, same major → minor version compatibility (no PTX JIT, newer APIs may fail)
+      WARN dtype     bf16 not supported on 7.5, degrade to fp16
+
+  [FAIL] vllm:0.6.3-cu124
+      FAIL driver    driver 470 supports CUDA 11.4, image needs 12.4 (different major)
+      FAIL arch      no kernel image for sm_75 (built for 8.0,8.6,8.9,9.0)
+      WARN dtype     bf16 not supported on 7.5, degrade to fp16
+
+  [FAIL] vllm:0.10.1-cu129
+      FAIL driver    driver 470 supports CUDA 11.4, image needs 12.9 (different major)
+      FAIL arch      no kernel image for sm_75 (built for 8.0,9.0,10.0,10.3)
+      WARN dtype     bf16 not supported on 7.5, degrade to fp16
+
+  [FAIL] sglang:0.3.0-cu124
+      FAIL driver    driver 470 supports CUDA 11.4, image needs 12.4 (different major)
+      FAIL arch      no kernel image for sm_75 (built for 8.0,9.0)
+      FAIL framework model needs vllm, image is sglang
+      WARN dtype     bf16 not supported on 7.5, degrade to fp16
+
+  [FAIL] vllm:0.6.3-cu124-arm64
+      FAIL platform  node is linux/amd64, image only has linux/arm64 (exec format error)
+      FAIL driver    driver 470 supports CUDA 11.4, image needs 12.4 (different major)
+      FAIL arch      no kernel image for sm_75 (built for 8.0,9.0 +PTX 9.0)
+      WARN dtype     bf16 not supported on 7.5, degrade to fp16
+
+  [FAIL] trtllm:0.10-a100-engine
+      FAIL driver    driver 470 supports CUDA 11.4, image needs 12.2 (different major)
+      FAIL arch      no kernel image for sm_75 (built for 8.0)
+      FAIL engine    engine built for NVIDIA-A100-SXM4-80GB, not portable to Tesla-T4
+      FAIL framework model needs vllm, image is trtllm
+      WARN dtype     bf16 not supported on 7.5, degrade to fp16
+
+推荐: registry.internal/serving/vllm:0.4.0-cu118 (WARN)
+
+# python -m compat.static llama-3-70b-instruct
+model llama-3-70b-instruct  →  人选的卡: NVIDIA-GB300
+
+  [PASS] vllm:0.10.1-cu129  dtype=bf16
+
+  [WARN] vllm:0.6.3-cu124-arm64  dtype=bf16
+      WARN arch      no SASS for sm_103; PTX 9.0 will be JIT-compiled (slow first start)
+
+  [FAIL] vllm:0.6.3-cu124
+      FAIL platform  node is linux/arm64, image only has linux/amd64 (exec format error)
+      FAIL arch      no kernel image for sm_103 (built for 8.0,8.6,8.9,9.0)
+
+  [FAIL] sglang:0.3.0-cu124
+      FAIL platform  node is linux/arm64, image only has linux/amd64 (exec format error)
+      FAIL arch      no kernel image for sm_103 (built for 8.0,9.0)
+      FAIL framework model needs vllm, image is sglang
+
+  [FAIL] vllm:0.4.0-cu118
+      FAIL platform  node is linux/arm64, image only has linux/amd64 (exec format error)
+      FAIL arch      no kernel image for sm_103 (built for 7.0,7.5,8.0,8.6,9.0)
+      FAIL framework vllm 0.4.0 < required 0.6.0
+
+  [FAIL] trtllm:0.10-a100-engine
+      FAIL platform  node is linux/arm64, image only has linux/amd64 (exec format error)
+      FAIL arch      no kernel image for sm_103 (built for 8.0)
+      FAIL engine    engine built for NVIDIA-A100-SXM4-80GB, not portable to NVIDIA-GB300
+      FAIL framework model needs vllm, image is trtllm
+
+推荐: registry.internal/serving/vllm:0.10.1-cu129 (PASS)
+
+# python -m compat.static qwen2.5-32b-instruct
+model qwen2.5-32b-instruct  →  人选的卡: NVIDIA-GB300
+
+  [FAIL] vllm:0.10.1-cu129
+      FAIL framework model needs sglang, image is vllm
+
+  [FAIL] vllm:0.6.3-cu124-arm64
+      WARN arch      no SASS for sm_103; PTX 9.0 will be JIT-compiled (slow first start)
+      FAIL framework model needs sglang, image is vllm
+
+  [FAIL] sglang:0.3.0-cu124
+      FAIL platform  node is linux/arm64, image only has linux/amd64 (exec format error)
+      FAIL arch      no kernel image for sm_103 (built for 8.0,9.0)
+
+  [FAIL] vllm:0.6.3-cu124
+      FAIL platform  node is linux/arm64, image only has linux/amd64 (exec format error)
+      FAIL arch      no kernel image for sm_103 (built for 8.0,8.6,8.9,9.0)
+      FAIL framework model needs sglang, image is vllm
+
+  [FAIL] vllm:0.4.0-cu118
+      FAIL platform  node is linux/arm64, image only has linux/amd64 (exec format error)
+      FAIL arch      no kernel image for sm_103 (built for 7.0,7.5,8.0,8.6,9.0)
+      FAIL framework model needs sglang, image is vllm
+
+  [FAIL] trtllm:0.10-a100-engine
+      FAIL platform  node is linux/arm64, image only has linux/amd64 (exec format error)
+      FAIL arch      no kernel image for sm_103 (built for 8.0)
+      FAIL engine    engine built for NVIDIA-A100-SXM4-80GB, not portable to NVIDIA-GB300
+      FAIL framework model needs sglang, image is trtllm
+
+没有可用镜像：人选的 NVIDIA-GB300 上所有镜像都不兼容（不会自动换卡）

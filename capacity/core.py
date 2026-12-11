@@ -1,0 +1,116 @@
+"""GPU 容量计算：从 K8s 读真实状态，按调度器的算法算"每种卡还剩多少"。
+
+调度器怎么算"已用"（Part 1 实验 2 的结论）：
+  已用 = 已经绑定到这台节点（spec.nodeName 有值）、还没结束的 Pod 的 GPU requests 之和
+  不看实际利用率；Pending 且没绑定节点的 Pod 不占卡，但它们是"排队"的需求。
+
+这里每次请求都 list 一次（简单）。生产环境一般用 informer（list + watch）
+在内存里维护一份实时视图，避免反复打 API server。
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+GPU = "nvidia.com/gpu"
+PRODUCT = "nvidia.com/gpu.product"
+
+
+@dataclass
+class PodUse:
+    namespace: str
+    name: str
+    gpus: int
+    phase: str
+    priority: int = 0
+    app: str = ""
+
+    def as_dict(self) -> dict:
+        return self.__dict__.copy()
+
+
+@dataclass
+class NodeCap:
+    name: str
+    total: int
+    labels: dict = field(default_factory=dict)
+    pods: list[PodUse] = field(default_factory=list)
+
+    @property
+    def used(self) -> int:
+        return sum(p.gpus for p in self.pods)
+
+    @property
+    def free(self) -> int:
+        return max(self.total - self.used, 0)
+
+
+def gpu_request(pod) -> int:
+    n = 0
+    for c in pod.spec.containers:
+        res = c.resources
+        req = (res.requests or {}).get(GPU) or (res.limits or {}).get(GPU) if res else None
+        n += int(req or 0)
+    return n
+
+
+def fit(nodes: list[NodeCap], per_replica: int) -> tuple[int, dict[str, int]]:
+    """一个副本不能跨节点，所以按每台节点的空闲卡分别算能放几个副本。"""
+    placement = {n.name: n.free // per_replica for n in nodes if per_replica > 0 and n.free >= per_replica}
+    return sum(placement.values()), placement
+
+
+def snapshot(core, exclude: str | None = None) -> dict[str, dict]:
+    """{gpu_product: {"nodes": [NodeCap], "pending": [PodUse]}}
+
+    exclude="namespace/app"：不把这个应用自己的 Pod 算进去。
+    更新一个已部署的模型时用：它的旧 Pod 会被替换掉，不该算作"别人占着的卡"。
+    """
+    by_node: dict[str, NodeCap] = {}
+    product_of: dict[str, str] = {}
+    for node in core.list_node(label_selector=PRODUCT).items:
+        total = int((node.status.allocatable or {}).get(GPU, 0))
+        by_node[node.metadata.name] = NodeCap(node.metadata.name, total, dict(node.metadata.labels))
+        product_of[node.metadata.name] = node.metadata.labels[PRODUCT]
+
+    out = {p: {"nodes": [], "pending": []} for p in sorted(set(product_of.values()))}
+    for name, cap in by_node.items():
+        out[product_of[name]]["nodes"].append(cap)
+
+    pods = core.list_pod_for_all_namespaces(field_selector="status.phase!=Succeeded,status.phase!=Failed").items
+    for pod in pods:
+        gpus = gpu_request(pod)
+        if not gpus:
+            continue
+        if exclude and f"{pod.metadata.namespace}/{(getattr(pod.metadata, 'labels', None) or {}).get('app', '')}" == exclude:
+            continue
+        app = (getattr(pod.metadata, "labels", None) or {}).get("app", "")
+        use = PodUse(pod.metadata.namespace, pod.metadata.name, gpus, pod.status.phase, pod.spec.priority or 0, app)
+        if pod.spec.node_name in by_node:
+            by_node[pod.spec.node_name].pods.append(use)
+        elif not pod.spec.node_name:
+            want = (pod.spec.node_selector or {}).get(PRODUCT)
+            if want in out:
+                out[want]["pending"].append(use)
+    return out
+
+
+def summarize(product: str, entry: dict, per_replica: int | None = None) -> dict:
+    nodes: list[NodeCap] = entry["nodes"]
+    d = {
+        "gpu_product": product,
+        "total": sum(n.total for n in nodes),
+        "used": sum(n.used for n in nodes),
+        "free": sum(n.free for n in nodes),
+        "largest_free_on_one_node": max((n.free for n in nodes), default=0),
+        "pending_pods": len(entry["pending"]),
+        "pending_gpus": sum(p.gpus for p in entry["pending"]),
+    }
+    if per_replica is not None:
+        d["nodes"] = [{"name": n.name, "total": n.total, "used": n.used, "free": n.free,
+                       "pods": [p.as_dict() for p in n.pods],
+                       "labels": {k: v for k, v in n.labels.items() if k.startswith(("nvidia.com/", "lab/"))}}
+                      for n in nodes]
+        d["pending"] = [p.as_dict() for p in entry["pending"]]
+        replicas, placement = fit(nodes, per_replica)
+        d["fit"] = {"gpus_per_replica": per_replica, "replicas": replicas, "placement": placement}
+    return d

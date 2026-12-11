@@ -1,0 +1,66 @@
+{
+  "taint": {"key": "nvidia.com/gpu", "value": "present", "effect": "NoSchedule"},
+  "nodes": {
+    "ml-serve-worker": {
+      "gpu_count": 4,
+      "labels": {
+        "nvidia.com/gpu.product": "Tesla-T4",
+        "nvidia.com/gpu.memory": "15360",
+        "nvidia.com/gpu.compute.major": "7",
+        "nvidia.com/gpu.compute.minor": "5",
+        "nvidia.com/gpu.family": "turing",
+        "nvidia.com/cuda.driver.major": "470",
+        "nvidia.com/cuda.runtime.major": "11",
+        "nvidia.com/cuda.runtime.minor": "4",
+        "lab/arch": "amd64",
+        "topology.kubernetes.io/zone": "a"
+      }
+    },
+    "ml-serve-worker2": {
+      "gpu_count": 4,
+      "labels": {
+        "nvidia.com/gpu.product": "NVIDIA-A100-SXM4-80GB",
+        "nvidia.com/gpu.memory": "81920",
+        "nvidia.com/gpu.compute.major": "8",
+        "nvidia.com/gpu.compute.minor": "0",
+        "nvidia.com/gpu.family": "ampere",
+        "nvidia.com/cuda.driver.major": "535",
+        "nvidia.com/cuda.runtime.major": "12",
+        "nvidia.com/cuda.runtime.minor": "2",
+        "lab/arch": "amd64",
+        "topology.kubernetes.io/zone": "b"
+      }
+    },
+    "ml-serve-worker3": {
+      "gpu_count": 2,
+      "labels": {
+        "nvidia.com/gpu.product": "NVIDIA-H100-80GB-HBM3",
+        "nvidia.com/gpu.memory": "81920",
+        "nvidia.com/gpu.compute.major": "9",
+        "nvidia.com/gpu.compute.minor": "0",
+        "nvidia.com/gpu.family": "hopper",
+        "nvidia.com/cuda.driver.major": "550",
+        "nvidia.com/cuda.runtime.major": "12",
+        "nvidia.com/cuda.runtime.minor": "4",
+        "lab/arch": "amd64",
+        "topology.kubernetes.io/zone": "c"
+      }
+    },
+    "ml-serve-worker4": {
+      "gpu_count": 4,
+      "labels": {
+        "nvidia.com/gpu.product": "NVIDIA-GB300",
+        "nvidia.com/gpu.memory": "294912",
+        "nvidia.com/gpu.compute.major": "10",
+        "nvidia.com/gpu.compute.minor": "3",
+        "nvidia.com/gpu.family": "blackwell",
+        "nvidia.com/cuda.driver.major": "580",
+        "nvidia.com/cuda.runtime.major": "13",
+        "nvidia.com/cuda.runtime.minor": "0",
+        "lab/arch": "arm64",
+        "lab/nvlink-domain": "nvl72-a",
+        "topology.kubernetes.io/zone": "d"
+      }
+    }
+  }
+}

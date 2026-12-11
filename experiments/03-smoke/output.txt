@@ -1,0 +1,82 @@
+# 2026-12-10 23:38 python -m compat.smoke clear && python -m compat.smoke all
+12 个组合静态检查没有 FAIL，需要冒烟测试确认：
+  submit job smoke-vllm-0-6-3-cu124-a100-5ymm
+  submit job smoke-vllm-0-6-3-cu124-h100-94pu
+  submit job smoke-vllm-0-4-0-cu118-t4-ad53
+  submit job smoke-vllm-0-4-0-cu118-a100-7hrf
+  submit job smoke-vllm-0-4-0-cu118-h100-tej1
+  submit job smoke-vllm-0-6-3-cu124-arm64-gb300-24sd
+  submit job smoke-vllm-0-10-1-cu129-a100-7su6
+  submit job smoke-vllm-0-10-1-cu129-h100-5rwy
+  submit job smoke-vllm-0-10-1-cu129-gb300-gz7g
+  submit job smoke-trtllm-0-10-a100-engine-a100-4tji
+  submit job smoke-sglang-0-3-0-cu124-a100-dgf6
+  submit job smoke-sglang-0-3-0-cu124-h100-ledz
+  done   smoke-vllm-0-6-3-cu124-a100-5ymm: PASS
+  done   smoke-vllm-0-6-3-cu124-h100-94pu: PASS
+  done   smoke-vllm-0-4-0-cu118-t4-ad53: PASS
+  done   smoke-vllm-0-4-0-cu118-a100-7hrf: PASS
+  done   smoke-vllm-0-4-0-cu118-h100-tej1: PASS
+  done   smoke-vllm-0-6-3-cu124-arm64-gb300-24sd: PASS
+  done   smoke-vllm-0-10-1-cu129-a100-7su6: FAIL
+  done   smoke-vllm-0-10-1-cu129-h100-5rwy: FAIL
+  done   smoke-vllm-0-10-1-cu129-gb300-gz7g: PASS
+  done   smoke-trtllm-0-10-a100-engine-a100-4tji: PASS
+  done   smoke-sglang-0-3-0-cu124-a100-dgf6: PASS
+  done   smoke-sglang-0-3-0-cu124-h100-ledz: FAIL
+
+  vllm:0.6.3-cu124           @ A100   static=WARN  → PASS    [smoke] ok: model loaded, 1 test inference succeeded
+  vllm:0.6.3-cu124           @ H100   static=PASS  → PASS    [smoke] ok: model loaded, 1 test inference succeeded
+  vllm:0.4.0-cu118           @ T4     static=WARN  → PASS    [smoke] ok: model loaded, 1 test inference succeeded
+  vllm:0.4.0-cu118           @ A100   static=PASS  → PASS    [smoke] ok: model loaded, 1 test inference succeeded
+  vllm:0.4.0-cu118           @ H100   static=PASS  → PASS    [smoke] ok: model loaded, 1 test inference succeeded
+  vllm:0.6.3-cu124-arm64     @ GB300  static=WARN  → PASS    [smoke] ok: model loaded, 1 test inference succeeded
+  vllm:0.10.1-cu129          @ A100   static=WARN  → FAIL    [smoke] CUDA error: the provided PTX was compiled with an unsupported toolchain
+  vllm:0.10.1-cu129          @ H100   static=WARN  → FAIL    [smoke] CUDA error: the provided PTX was compiled with an unsupported toolchain
+  vllm:0.10.1-cu129          @ GB300  static=PASS  → PASS    [smoke] ok: model loaded, 1 test inference succeeded
+  trtllm:0.10-a100-engine    @ A100   static=PASS  → PASS    [smoke] ok: model loaded, 1 test inference succeeded
+  sglang:0.3.0-cu124         @ A100   static=WARN  → PASS    [smoke] ok: model loaded, 1 test inference succeeded
+  sglang:0.3.0-cu124         @ H100   static=PASS  → FAIL    [smoke] CUDA error: no kernel image is available for execution on the device (sgl_kernel.moe_align, built for sm_80)
+
+总耗时 8.3s
+
+# python -m compat.smoke show
+image                     T4                  A100                H100                GB300               
+                          静态 → 实测          静态 → 实测          静态 → 实测          静态 → 实测          
+vllm:0.6.3-cu124          FAIL → -            WARN → PASS ✓       PASS → PASS         FAIL → -            
+vllm:0.4.0-cu118          WARN → PASS ✓       PASS → PASS         PASS → PASS         FAIL → -            
+vllm:0.6.3-cu124-arm64    FAIL → -            FAIL → -            FAIL → -            WARN → PASS ✓       
+vllm:0.10.1-cu129         FAIL → -            WARN → FAIL ✗       WARN → FAIL ✗       PASS → PASS         
+trtllm:0.10-a100-engine   FAIL → -            PASS → PASS         FAIL → -            FAIL → -            
+sglang:0.3.0-cu124        FAIL → -            WARN → PASS ✓       PASS → FAIL ✗       FAIL → -            
+
+- = 静态 FAIL，不做冒烟测试   ? = 还没测   ✗ = 静态没看出来，实测失败   ✓ = 静态有风险，实测没问题
+  PASS sglang:0.3.0-cu124         @ A100 (driver 535): ok: model loaded, 1 test inference succeeded  [8.0s, smoke-sglang-0-3-0-cu124-a100-dgf6]
+  FAIL sglang:0.3.0-cu124         @ H100 (driver 550): CUDA error: no kernel image is available for execution on the device (sgl_kernel.moe_align, built for sm_80)  [7.0s, smoke-sglang-0-3-0-cu124-h100-ledz]
+  PASS trtllm:0.10-a100-engine    @ A100 (driver 535): ok: model loaded, 1 test inference succeeded  [5.0s, smoke-trtllm-0-10-a100-engine-a100-4tji]
+  FAIL vllm:0.10.1-cu129          @ A100 (driver 535): CUDA error: the provided PTX was compiled with an unsupported toolchain  [4.0s, smoke-vllm-0-10-1-cu129-a100-7su6]
+  PASS vllm:0.10.1-cu129          @ GB300 (driver 580): ok: model loaded, 1 test inference succeeded  [5.0s, smoke-vllm-0-10-1-cu129-gb300-gz7g]
+  FAIL vllm:0.10.1-cu129          @ H100 (driver 550): CUDA error: the provided PTX was compiled with an unsupported toolchain  [7.0s, smoke-vllm-0-10-1-cu129-h100-5rwy]
+  PASS vllm:0.4.0-cu118           @ A100 (driver 535): ok: model loaded, 1 test inference succeeded  [5.0s, smoke-vllm-0-4-0-cu118-a100-7hrf]
+  PASS vllm:0.4.0-cu118           @ H100 (driver 550): ok: model loaded, 1 test inference succeeded  [5.0s, smoke-vllm-0-4-0-cu118-h100-tej1]
+  PASS vllm:0.4.0-cu118           @ T4 (driver 470): ok: model loaded, 1 test inference succeeded  [5.0s, smoke-vllm-0-4-0-cu118-t4-ad53]
+  PASS vllm:0.6.3-cu124           @ A100 (driver 535): ok: model loaded, 1 test inference succeeded  [5.0s, smoke-vllm-0-6-3-cu124-a100-5ymm]
+  PASS vllm:0.6.3-cu124           @ H100 (driver 550): ok: model loaded, 1 test inference succeeded  [5.0s, smoke-vllm-0-6-3-cu124-h100-94pu]
+  PASS vllm:0.6.3-cu124-arm64     @ GB300 (driver 580): ok: model loaded, 1 test inference succeeded  [8.0s, smoke-vllm-0-6-3-cu124-arm64-gb300-24sd]
+
+# 失败的 Job（kubectl get jobs，运行时记录）
+smoke-sglang-0-3-0-cu124-h100-w8kc  failedPods=1  reason=PodFailurePolicy
+smoke-vllm-0-10-1-cu129-a100-0qye  failedPods=1  reason=PodFailurePolicy
+smoke-vllm-0-10-1-cu129-h100-r93p  failedPods=1  reason=PodFailurePolicy
+
+# H100 只有 2 张卡，4 个 Job 争抢（Pod created / started）
+smoke-vllm-0-4-0-cu118-h100   created=07:34:50  started=07:34:50
+smoke-vllm-0-6-3-cu124-h100   created=07:34:50  started=07:34:50
+smoke-sglang-0-3-0-cu124-h100 created=07:34:51  started=07:34:59
+smoke-vllm-0-10-1-cu129-h100  created=07:34:50  started=07:34:59
+
+# 第二次 python -m compat.smoke all：12/12 命中缓存，0 个 Job
+
+# python -m compat.smoke run vllm:0.6.3-cu124 H100 --no-cache --flake 1.0
+UNKNOWN  (source=smoke, 34.2s)  infra: BackoffLimitExceeded after 3 failed pods: simulated infra flake: timeout talking to model storage (not cached)
+缓存里该组合仍为 PASS（未被覆盖）

@@ -1,0 +1,19 @@
+# Part 2 集群：1 个控制节点 + 4 个 worker。
+# K8s 版本固定为 1.35.8，和 Part 1 (ml-scheduling-lab) 一致。
+# GPU 数量、GPU label、taint 都不写在这里，统一由 setup-gpu.sh 按 gpu-nodes.json 设置：
+#   GPU 数量（status.capacity）只能等节点注册之后才能 patch，
+#   所以把所有 GPU 相关的信息放在一个地方维护。
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: ml-serve
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0
+  - role: worker   # ml-serve-worker  -> T4
+    image: kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0
+  - role: worker   # ml-serve-worker2 -> A100
+    image: kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0
+  - role: worker   # ml-serve-worker3 -> H100
+    image: kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0
+  - role: worker   # ml-serve-worker4 -> GB300
+    image: kindest/node:v1.35.8@sha256:07b2536e30b803ed61d1677a79df6115f798ce64c80f9e22f6ed45afd09323c0

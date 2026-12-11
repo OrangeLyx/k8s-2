@@ -1,0 +1,86 @@
+# 2026-12-10 23:17 pytest
+............                                                             [100%]
+12 passed in 0.23s
+
+# python resolver.py llama-3-8b-instruct
+模型: llama-3-8b-instruct
+placement（人定）: NVIDIA-A100-SXM4-80GB × 1 卡 × 2 副本，不足时 reject
+这种卡所在节点: ml-serve-worker2
+
+候选镜像                                                 平台                       节点                 动作           预计拉取
+registry.internal/serving/vllm:0.6.3-cu124           linux/amd64              ml-serve-worker2   USE_CACHE    0s
+registry.internal/serving/vllm:0.4.0-cu118           -                        -                  SKIP         framework 0.4.0 < 0.5.0
+registry.internal/serving/vllm:0.6.3-cu124-arm64     linux/arm64              ml-serve-worker2   PULL_MIRROR  24s
+registry.internal/serving/vllm:0.10.1-cu129          linux/amd64,linux/arm64  ml-serve-worker2   PULL_MIRROR  31s
+
+总请求次数: 5（包括重试）
+注意：这里只回答镜像在哪，不判断能不能跑。比如 amd64 镜像在 arm64 节点上，兼容检查留给 Phase 2。
+
+# python resolver.py qwen2.5-7b-instruct
+模型: qwen2.5-7b-instruct
+placement（人定）: Tesla-T4 × 1 卡 × 2 副本，不足时 reject
+这种卡所在节点: ml-serve-worker
+
+候选镜像                                                 平台                       节点                 动作           预计拉取
+registry.internal/serving/vllm:0.6.3-cu124           linux/amd64              ml-serve-worker    PULL_MIRROR  25s
+registry.internal/serving/vllm:0.4.0-cu118           linux/amd64              ml-serve-worker    USE_CACHE    0s
+registry.internal/serving/vllm:0.6.3-cu124-arm64     linux/arm64              ml-serve-worker    PULL_MIRROR  24s
+registry.internal/serving/vllm:0.10.1-cu129          linux/amd64,linux/arm64  ml-serve-worker    PULL_MIRROR  31s
+
+总请求次数: 6（包括重试）
+注意：这里只回答镜像在哪，不判断能不能跑。比如 amd64 镜像在 arm64 节点上，兼容检查留给 Phase 2。
+
+# python resolver.py llama-3-70b-instruct
+模型: llama-3-70b-instruct
+placement（人定）: NVIDIA-GB300 × 1 卡 × 1 副本，不足时 reject
+这种卡所在节点: ml-serve-worker4
+
+候选镜像                                                 平台                       节点                 动作           预计拉取
+registry.internal/serving/vllm:0.6.3-cu124           linux/amd64              ml-serve-worker4   PULL_MIRROR  25s
+registry.internal/serving/vllm:0.4.0-cu118           -                        -                  SKIP         framework 0.4.0 < 0.6.0
+registry.internal/serving/vllm:0.6.3-cu124-arm64     linux/arm64              ml-serve-worker4   USE_CACHE    0s
+registry.internal/serving/vllm:0.10.1-cu129          linux/amd64,linux/arm64  ml-serve-worker4   PULL_MIRROR  31s
+
+总请求次数: 5（包括重试）
+注意：这里只回答镜像在哪，不判断能不能跑。比如 amd64 镜像在 arm64 节点上，兼容检查留给 Phase 2。
+
+# python resolver.py llama-3-8b-instruct --fail-rate 0.5
+  [WARNING] GET /models/llama-3-8b-instruct: HTTP 503, retry 1/4 in 0.13s
+  [WARNING] GET /images/sha256:80fa552a94e5e70765cddbe6948e4012363517f19ede3e6112397fad6b244e8c: HTTP 503, retry 1/4 in 0.23s
+  [WARNING] GET /images/sha256:547119736305eb53351f35432de7b920c0fed861ac6eeec384b80b716a5bb75d: HTTP 503, retry 1/4 in 0.14s
+模型: llama-3-8b-instruct
+placement（人定）: NVIDIA-A100-SXM4-80GB × 1 卡 × 2 副本，不足时 reject
+这种卡所在节点: ml-serve-worker2
+
+候选镜像                                                 平台                       节点                 动作           预计拉取
+registry.internal/serving/vllm:0.6.3-cu124           linux/amd64              ml-serve-worker2   USE_CACHE    0s
+registry.internal/serving/vllm:0.4.0-cu118           -                        -                  SKIP         framework 0.4.0 < 0.5.0
+registry.internal/serving/vllm:0.6.3-cu124-arm64     linux/arm64              ml-serve-worker2   PULL_MIRROR  24s
+registry.internal/serving/vllm:0.10.1-cu129          linux/amd64,linux/arm64  ml-serve-worker2   PULL_MIRROR  31s
+
+总请求次数: 8（包括重试）
+注意：这里只回答镜像在哪，不判断能不能跑。比如 amd64 镜像在 arm64 节点上，兼容检查留给 Phase 2。
+
+# python resolver.py llama-3-8b-instruct --fail-rate 0.9
+  [WARNING] GET /models/llama-3-8b-instruct: HTTP 503, retry 1/4 in 0.20s
+  [WARNING] GET /models/llama-3-8b-instruct: HTTP 503, retry 2/4 in 0.52s
+  [WARNING] GET /models/llama-3-8b-instruct: HTTP 503, retry 3/4 in 0.98s
+  [WARNING] GET /models/llama-3-8b-instruct: HTTP 503, retry 4/4 in 0.85s
+ERROR: GET /models/llama-3-8b-instruct failed after 5 attempts (HTTP 503)  （总请求次数 5）
+
+# docker inspect registry.internal/serving/vllm:0.6.3-cu124 (Config.Labels)
+{
+  "ai.lab.cuda.arch_list": "8.0;8.6;8.9;9.0",
+  "ai.lab.cuda.ptx": "",
+  "ai.lab.cuda.version": "12.4",
+  "ai.lab.features": "flash-attn-2,fp8",
+  "ai.lab.framework": "vllm",
+  "ai.lab.framework.version": "0.6.3",
+  "ai.lab.torch.version": "2.4.0+cu124",
+  "org.opencontainers.image.created": "2026-10-01T00:00:00Z",
+  "org.opencontainers.image.revision": "ed55354",
+  "org.opencontainers.image.source": "https://git.internal/serving/vllm-image"
+}
+
+# node.status.images on ml-serve-worker2
+[{"names":["docker.io/library/import-2026-12-11@sha256:6caa6fe4dcfdde4370a76db04f9f8f691cf2e8f46f6349f035e529dae46ce9d8","registry.internal/serving/vllm:0.6.3-cu124"],"sizeBytes":2549}]

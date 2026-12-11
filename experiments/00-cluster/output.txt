@@ -1,0 +1,38 @@
+# 2026-12-10 23:05 make nodes
+NAME                     STATUS   ROLES           AGE   VERSION   GPU.PRODUCT             GPU.MEMORY   GPU.COMPUTE.MAJOR   GPU.COMPUTE.MINOR   CUDA.DRIVER.MAJOR   ARCH
+ml-serve-control-plane   Ready    control-plane   51s   v1.35.8                                                                                                    
+ml-serve-worker          Ready    <none>          41s   v1.35.8   Tesla-T4                15360        7                   5                   470                 amd64
+ml-serve-worker2         Ready    <none>          41s   v1.35.8   NVIDIA-A100-SXM4-80GB   81920        8                   0                   535                 amd64
+ml-serve-worker3         Ready    <none>          41s   v1.35.8   NVIDIA-H100-80GB-HBM3   81920        9                   0                   550                 amd64
+ml-serve-worker4         Ready    <none>          41s   v1.35.8   NVIDIA-GB300            294912       10                  3                   580                 arm64
+
+# taints
+NAME                     TAINT                                   VALUE     EFFECT
+ml-serve-control-plane   node-role.kubernetes.io/control-plane   <none>    NoSchedule
+ml-serve-worker          nvidia.com/gpu                          present   NoSchedule
+ml-serve-worker2         nvidia.com/gpu                          present   NoSchedule
+ml-serve-worker3         nvidia.com/gpu                          present   NoSchedule
+ml-serve-worker4         nvidia.com/gpu                          present   NoSchedule
+
+# make verify
+[1] label 与 gpu-nodes.json 一致
+  PASS  ml-serve-worker
+  PASS  ml-serve-worker2
+  PASS  ml-serve-worker3
+  PASS  ml-serve-worker4
+[2] allocatable 里的 GPU 数量
+  PASS  ml-serve-worker: nvidia.com/gpu=4
+  PASS  ml-serve-worker2: nvidia.com/gpu=4
+  PASS  ml-serve-worker3: nvidia.com/gpu=2
+  PASS  ml-serve-worker4: nvidia.com/gpu=4
+[3] 调度器按 GPU 数量计数（H100 一共 2 张）
+  PASS  申请 2 张 H100 → 调度到 ml-serve-worker3
+  PASS  再申请 3 张 H100 → Pending（Insufficient nvidia.com/gpu）
+        调度器的原话：0/5 nodes are available: 1 Insufficient nvidia.com/gpu, 1 node(s) had untolerated taint(s), 3 node(s) didn't match Pod's node affinity/selector. no new claims to deallocate, preemption: 0/5 nodes are available: 5 Preemption is not helpful for scheduling.
+[4] taint 生效
+  PASS  选了 A100 但不带 toleration → Pending（untolerated taint）
+  PASS  普通 Pod 没有落到任何 GPU 节点（PENDING）
+[5] setup-gpu.sh 幂等
+  PASS  再执行一次后，节点 label / GPU 数量 / taint 都没变
+
+结果：13 PASS, 0 FAIL

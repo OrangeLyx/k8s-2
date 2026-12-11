@@ -1,0 +1,130 @@
+# 2026-12-11 00:19 python deployer.py deploy ...（模型加载时间按 0.1 倍缩短）
+
+############ 场景 1：正常部署 llama-3-8b-instruct（A100，镜像已缓存）
+[00:06:13]   plan · placement（人定）: NVIDIA-A100-SXM4-80GB × 1 卡 × 2 副本，不足时 reject
+[00:06:13]   plan · capacity: NVIDIA-A100-SXM4-80GB 共 4 张，已用 0，空闲 4，单节点最大空闲 4 → 每副本 1 张可放 4 个副本
+[00:06:13]   plan · skip registry.internal/serving/vllm:0.4.0-cu118: framework 0.4.0 < 0.5.0
+[00:06:13]   plan · static FAIL registry.internal/serving/vllm:0.6.3-cu124-arm64: platform: node is linux/amd64, image only has linux/arm64 (exec format error)
+[00:06:13]   plan · compat registry.internal/serving/vllm:0.6.3-cu124: static=WARN → PASS [cache] ok: model loaded, 1 test inference succeeded (checked 2026-12-11T07:38:16+00:00)
+[00:06:13]   plan · 选中 registry.internal/serving/vllm:0.6.3-cu124（PASS，dtype=bf16）→ OK 2/2 副本 {'ml-serve-worker2': 2}
+[00:06:13] 镜像 registry.internal/serving/vllm:0.6.3-cu124 已缓存在 ml-serve-worker2，不用拉取
+[00:06:13] 提交 Deployment: 2 副本 × 1 张 NVIDIA-A100-SXM4-80GB，镜像 registry.internal/serving/vllm:0.6.3-cu124，模型加载约 9.0s，startupProbe 最多等 16s，liveness 连续失败 3×5s 就重启，maxSurge=0
+[00:06:13]   replicas=0 updated=0 ready=0/2 | 
+[00:06:15]   replicas=2 updated=2 ready=0/2 | 8xfbm:Running(loading)@worker2, ldqnv:Running(loading)@worker2
+[00:06:27]   replicas=2 updated=2 ready=2/2 | 8xfbm:Ready@worker2, ldqnv:Ready@worker2
+[00:06:27] 结果: READY — 2/2 ready in 14s
+[00:06:27] 推理验证: {"model": "llama-3-8b-instruct", "dtype": "bf16", "variant": null, "served_by": "ml-serve-worker2", "pod": "llama-3-8b-instruct-5656c8c697-8xfbm", "choices": [{"text": "(fake completion for: 'hello')"}]}
+{"result": "DEPLOYED", "plan_status": "OK", "replicas": 2, "detail": "2/2 ready in 14s"}
+
+[00:06:39] 新建部署 mistral-7b-instruct
+[00:06:39]   plan · placement（人定）: NVIDIA-H100-80GB-HBM3 × 1 卡 × 3 副本，不足时 partial
+[00:06:39]   plan · capacity: NVIDIA-H100-80GB-HBM3 共 2 张，已用 0，空闲 2，单节点最大空闲 2 → 每副本 1 张可放 2 个副本
+[00:06:39]   plan · 副本不够：PARTIAL，计划 2/3 个副本
+[00:06:39]   plan · compat registry.internal/serving/vllm:0.6.3-cu124: static=PASS → PASS [cache] ok: model loaded, 1 test inference succeeded (checked 2026-12-11T07:38:16+00:00)
+[00:06:39]   plan · 选中 registry.internal/serving/vllm:0.6.3-cu124（PASS，dtype=bf16）→ PARTIAL 2/3 副本 {'ml-serve-worker3': 2}
+[00:06:39] 镜像 registry.internal/serving/vllm:0.6.3-cu124 不在 ml-serve-worker3 上 → PULL_MIRROR（真实环境约 25s，这里用 kind load 模拟）
+[00:06:40] 提交 Deployment: 2 副本 × 1 张 NVIDIA-H100-80GB-HBM3，镜像 registry.internal/serving/vllm:0.6.3-cu124，模型加载约 7.0s，startupProbe 最多等 14s，liveness 连续失败 3×5s 就重启，maxSurge=0
+[00:06:40]   replicas=0 updated=0 ready=0/2 | 2v2qd:Pending@-
+[00:06:42]   replicas=2 updated=2 ready=0/2 | 2v2qd:Running(loading)@worker3, qk9c4:Running(loading)@worker3
+[00:06:50]   replicas=2 updated=2 ready=2/2 | 2v2qd:Ready@worker3, qk9c4:Ready@worker3
+[00:06:50] 结果: READY — 2/2 ready in 10s
+[00:06:50] 推理验证: {"model": "mistral-7b-instruct", "dtype": "bf16", "variant": null, "served_by": "ml-serve-worker3", "pod": "mistral-7b-instruct-54d4db4895-2v2qd", "choices": [{"text": "(fake completion for: 'hello')"}]}
+{"result": "DEPLOYED", "plan_status": "PARTIAL", "replicas": 2, "detail": "2/2 ready in 10s"}
+
+############ 场景 3a：llama-3-70b-instruct 没有 startupProbe
+[00:15:26] 新建部署 llama-3-70b-instruct（K8s 名字 llama-3-70b-instruct）
+[00:15:26] 镜像 registry.internal/serving/vllm:0.10.1-cu129 已缓存在 ml-serve-worker4，不用拉取
+[00:15:26] 提交 Deployment: 1 副本 × 1 张 NVIDIA-GB300，镜像 registry.internal/serving/vllm:0.10.1-cu129，模型加载约 30.0s，没有 startupProbe，liveness 连续失败 3×5s 就重启，maxSurge=0
+[00:15:26]   replicas=0 updated=0 ready=0/1 | dngf5:Pending@-
+[00:15:29]   replicas=1 updated=1 ready=0/1 | dngf5:Running(loading)@worker4
+[00:15:45]   replicas=1 updated=1 ready=0/1 | dngf5:Running(loading),restarts=1@worker4
+[00:16:01]   replicas=1 updated=1 ready=0/1 | dngf5:Running(loading),restarts=2@worker4
+[00:16:15]   replicas=1 updated=1 ready=0/1 | dngf5:Running(loading),restarts=3@worker4
+[00:16:31]   replicas=1 updated=1 ready=0/1 | dngf5:CrashLoopBackOff,restarts=3@worker4
+[00:16:31] 结果: CRASHLOOP — llama-3-70b-instruct-849647c8bc-dngf5
+      第 1 次失败: 被 K8s 杀掉：Killing: Container server failed liveness probe, will be restarted | 崩溃前日志: [08:15:28] loading llama-3-70b-instruct (dtype=bf16, variant=-) on ml-serve-worker4, takes 30s ...
+      第 2 次失败: 被 K8s 杀掉：Killing: Container server failed liveness probe, will be restarted | 崩溃前日志: [08:15:45] loading llama-3-70b-instruct (dtype=bf16, variant=-) on ml-serve-worker4, takes 30s ...
+      第 3 次失败: 被 K8s 杀掉：Killing: Container server failed liveness probe, will be restarted | 崩溃前日志: [08:16:00] loading llama-3-70b-instruct (dtype=bf16, variant=-) on ml-serve-worker4, takes 30s ...
+[00:16:31] 回滚：删除新建的 Deployment 和 Service
+{"result": "ROLLED_BACK", "reason": "CRASHLOOP", "detail": "llama-3-70b-instruct-849647c8bc-dngf5\n      第 1 次失败: 被 K8s 杀掉：Killing: Container server failed liveness probe, will be restarted | 崩溃前日志: [08:15:28] loading llama-3-70b-instruct (dtype=bf16, variant=-) on ml-serve-worker4, takes 30s ...\n      第 2 次失败: 被 K8s 杀掉：Killing: Container server failed liveness probe, will be restarted | 崩溃前日志: [08:15:45] loading llama-3-70b-instruct (dtype=bf16, variant=-) on ml-serve-worker4, takes 30s ...\n      第 3 次失败: 被 K8s 杀掉：Killing: Container server failed liveness probe, will be restarted | 崩溃前日志: [08:16:00] loading llama-3-70b-instruct (dtype=bf16, variant=-) on ml-serve-worker4, takes 30s ..."}
+
+############ 场景 3b：加上 startupProbe
+[00:16:32] 新建部署 llama-3-70b-instruct（K8s 名字 llama-3-70b-instruct）
+[00:16:32] 镜像 registry.internal/serving/vllm:0.10.1-cu129 已缓存在 ml-serve-worker4，不用拉取
+[00:16:32] 提交 Deployment: 1 副本 × 1 张 NVIDIA-GB300，镜像 registry.internal/serving/vllm:0.10.1-cu129，模型加载约 30.0s，startupProbe 最多等 48s，liveness 连续失败 3×5s 就重启，maxSurge=0
+[00:16:32]   replicas=0 updated=0 ready=0/1 | kbqqk:Pending@-
+[00:16:34]   replicas=1 updated=1 ready=0/1 | kbqqk:Running(loading)@worker4
+[00:17:06]   replicas=1 updated=1 ready=1/1 | kbqqk:Ready@worker4
+[00:17:06] 结果: READY — 1/1 ready in 34s
+[00:17:06] 推理验证: {"model": "llama-3-70b-instruct", "dtype": "bf16", "variant": null, "served_by": "ml-serve-worker4", "pod": "llama-3-70b-instruct-6d5f4fb6c7-kbqqk", "choices": [{"text": "(fake completion for: 'hello')"}]}
+{"result": "DEPLOYED", "plan_status": "OK", "replicas": 1, "detail": "1/1 ready in 34s"}
+
+############ 场景 4：qwen2.5-7b-instruct（T4），planner 检查之后卡被抢（--race）
+[00:09:18] 新建部署 qwen2.5-7b-instruct（K8s 名字 qwen2-5-7b-instruct）
+[00:09:18]   plan · placement（人定）: Tesla-T4 × 1 卡 × 2 副本，不足时 reject
+[00:09:18]   plan · capacity: Tesla-T4 共 4 张，已用 0，空闲 4，单节点最大空闲 4 → 每副本 1 张可放 4 个副本
+[00:09:18]   plan · compat registry.internal/serving/vllm:0.4.0-cu118: static=WARN → PASS [cache] ok: model loaded, 1 test inference succeeded (checked 2026-12-11T07:38:16+00:00)
+[00:09:18]   plan · 选中 registry.internal/serving/vllm:0.4.0-cu118（WARN，dtype=fp16）→ OK 2/2 副本 {'ml-serve-worker': 2}
+[00:09:19] ⚡ 模拟竞争：training/race-blocker 抢走了 4 张 Tesla-T4（在 planner 检查之后）
+[00:09:19] 镜像 registry.internal/serving/vllm:0.4.0-cu118 已缓存在 ml-serve-worker，不用拉取
+[00:09:19] 提交 Deployment: 2 副本 × 1 张 Tesla-T4，镜像 registry.internal/serving/vllm:0.4.0-cu118，模型加载约 8.0s，startupProbe 最多等 14s，liveness 连续失败 3×5s 就重启，maxSurge=0
+[00:09:19]   replicas=0 updated=0 ready=0/2 | 
+[00:09:21]   replicas=2 updated=2 ready=0/2 | 2hlpl:Pending@-, 8f6cn:Pending@-
+[00:09:27] 结果: GPU_TAKEN — qwen2-5-7b-instruct-79dbf8b49d-8f6cn Pending: 0/5 nodes are available: 1 Insufficient nvidia.com/gpu, 1 node(s) had untolerated taint(s), 3 node(s) didn't match Pod's node affinity/selector. no new claims to deallocate, preemption: 0/5 nodes are available: 1 No preemption victims found for incoming pod, 4 Preemption is not helpful for scheduling. | planner 检查之后、部署之前卡被占了（TOCTOU）
+[00:09:27] 回滚：删除新建的 Deployment 和 Service
+{"result": "ROLLED_BACK", "reason": "GPU_TAKEN", "detail": "qwen2-5-7b-instruct-79dbf8b49d-8f6cn Pending: 0/5 nodes are available: 1 Insufficient nvidia.com/gpu, 1 node(s) had untolerated taint(s), 3 node(s) didn't match Pod's node affinity/selector. no new claims to deallocate, preemption: 0/5 nodes are available: 1 No preemption victims found for incoming pod, 4 Preemption is not helpful for scheduling. | planner 检查之后、部署之前卡被占了（TOCTOU）"}
+
+############ 场景 6：qwen2.5-7b-instruct，模型加载后崩溃（--fail-mode crash，模拟 OOM）
+[00:13:13] 新建部署 qwen2.5-7b-instruct（K8s 名字 qwen2-5-7b-instruct）
+[00:13:13] 镜像 registry.internal/serving/vllm:0.4.0-cu118 已缓存在 ml-serve-worker，不用拉取
+[00:13:13] 提交 Deployment: 2 副本 × 1 张 Tesla-T4，镜像 registry.internal/serving/vllm:0.4.0-cu118，模型加载约 8.0s，startupProbe 最多等 14s，liveness 连续失败 3×5s 就重启，maxSurge=0
+[00:13:13]   replicas=0 updated=0 ready=0/2 | g6mkq:Pending@-
+[00:13:15]   replicas=2 updated=2 ready=0/2 | g6mkq:Running(loading)@worker, przp7:Running(loading)@worker
+[00:13:26]   replicas=2 updated=2 ready=0/2 | g6mkq:Running(loading),restarts=1@worker, przp7:Running(loading),restarts=1@worker
+[00:13:34]   replicas=2 updated=2 ready=0/2 | g6mkq:CrashLoopBackOff,restarts=1@worker, przp7:CrashLoopBackOff,restarts=1@worker
+[00:13:34] 结果: CRASHLOOP — qwen2-5-7b-instruct-7ddc7f6d6b-g6mkq
+      第 1 次失败: 程序自己退出（exit=1） | 崩溃前日志: [08:13:23] torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 2.00 GiB
+[00:13:34] 回滚：删除新建的 Deployment 和 Service
+{"result": "ROLLED_BACK", "reason": "CRASHLOOP", "detail": "qwen2-5-7b-instruct-7ddc7f6d6b-g6mkq\n      第 1 次失败: 程序自己退出（exit=1） | 崩溃前日志: [08:13:23] torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 2.00 GiB"}
+
+
+############ 场景 5 前置：A100 的使用情况
+          NVIDIA-A100-SXM4-80GB       4      4      0               0         0
+              ml-serve-worker2: serving/llama-3-8b-instruct-6bfb69bc85-hqgrx 占 1 张 (Running)
+              ml-serve-worker2: serving/llama-3-8b-instruct-6bfb69bc85-qc2cc 占 1 张 (Running)
+              ml-serve-worker2: training/train-a100 占 2 张 (Running)
+          NVIDIA-GB300                4      1      3               3         0
+
+############ 场景 5a：更新 llama-3-8b-instruct，maxSurge=1（先起新的再删旧的）
+[00:18:04] 更新部署 llama-3-8b-instruct（K8s 名字 llama-3-8b-instruct）
+[00:18:04]   plan · placement（人定）: NVIDIA-A100-SXM4-80GB × 1 卡 × 2 副本，不足时 reject
+[00:18:04]   plan · capacity: 排除 serving/llama-3-8b-instruct 自己的 Pod（更新部署时它们会被替换）
+[00:18:04]   plan · capacity: NVIDIA-A100-SXM4-80GB 共 4 张，已用 2，空闲 2，单节点最大空闲 2 → 每副本 1 张可放 2 个副本
+[00:18:04]   plan · 选中 registry.internal/serving/vllm:0.6.3-cu124（PASS，dtype=bf16）→ OK 2/2 副本 {'ml-serve-worker2': 2}
+[00:18:04] 镜像 registry.internal/serving/vllm:0.6.3-cu124 已缓存在 ml-serve-worker2，不用拉取
+[00:18:04] 提交 Deployment: 2 副本 × 1 张 NVIDIA-A100-SXM4-80GB，镜像 registry.internal/serving/vllm:0.6.3-cu124，模型加载约 9.0s，startupProbe 最多等 16s，liveness 连续失败 3×5s 就重启，maxSurge=1
+[00:18:04]   replicas=2 updated=2 ready=2/2 | hqgrx:Ready@worker2, qc2cc:Ready@worker2, wr7b9:Pending@-
+[00:18:06]   replicas=3 updated=1 ready=2/2 | hqgrx:Ready@worker2, qc2cc:Ready@worker2, wr7b9:Pending@-
+[00:18:12] 结果: GPU_TAKEN — llama-3-8b-instruct-799fb9fb9d-wr7b9 Pending: 0/5 nodes are available: 1 Insufficient nvidia.com/gpu, 1 node(s) had untolerated taint(s), 3 node(s) didn't match Pod's node affinity/selector. no new claims to deallocate, preemption: 0/5 nodes are available: 1 No preemption victims found for incoming pod, 4 Preemption is not helpful for scheduling. | 这是滚动更新多出来的新 Pod：maxSurge>0 需要多一张 GPU，GPU 紧张时用 --max-surge 0
+[00:18:12] 回滚：恢复成更新前的版本
+[00:18:12]   replicas=3 updated=1 ready=2/2 | hqgrx:Ready@worker2, qc2cc:Ready@worker2
+[00:18:14]   replicas=2 updated=2 ready=2/2 | hqgrx:Ready@worker2, qc2cc:Ready@worker2
+{"result": "ROLLED_BACK", "reason": "GPU_TAKEN", "detail": "llama-3-8b-instruct-799fb9fb9d-wr7b9 Pending: 0/5 nodes are available: 1 Insufficient nvidia.com/gpu, 1 node(s) had untolerated taint(s), 3 node(s) didn't match Pod's node affinity/selector. no new claims to deallocate, preemption: 0/5 nodes are available: 1 No preemption victims found for incoming pod, 4 Preemption is not helpful for scheduling. | 这是滚动更新多出来的新 Pod：maxSurge>0 需要多一张 GPU，GPU 紧张时用 --max-surge 0"}
+
+############ 场景 5b：同样的更新，maxSurge=0（先删旧的再起新的）
+[00:18:15] 更新部署 llama-3-8b-instruct（K8s 名字 llama-3-8b-instruct）
+[00:18:15]   plan · placement（人定）: NVIDIA-A100-SXM4-80GB × 1 卡 × 2 副本，不足时 reject
+[00:18:15]   plan · capacity: 排除 serving/llama-3-8b-instruct 自己的 Pod（更新部署时它们会被替换）
+[00:18:15]   plan · capacity: NVIDIA-A100-SXM4-80GB 共 4 张，已用 2，空闲 2，单节点最大空闲 2 → 每副本 1 张可放 2 个副本
+[00:18:15]   plan · 选中 registry.internal/serving/vllm:0.6.3-cu124（PASS，dtype=bf16）→ OK 2/2 副本 {'ml-serve-worker2': 2}
+[00:18:15] 镜像 registry.internal/serving/vllm:0.6.3-cu124 已缓存在 ml-serve-worker2，不用拉取
+[00:18:15] 提交 Deployment: 2 副本 × 1 张 NVIDIA-A100-SXM4-80GB，镜像 registry.internal/serving/vllm:0.6.3-cu124，模型加载约 9.0s，startupProbe 最多等 16s，liveness 连续失败 3×5s 就重启，maxSurge=0
+[00:18:15]   replicas=2 updated=2 ready=2/2 | hqgrx:Ready@worker2, qc2cc:Ready@worker2
+[00:18:17]   replicas=2 updated=1 ready=1/2 | hqgrx:Ready@worker2, k58c4:Pending@-
+[00:18:19]   replicas=2 updated=1 ready=1/2 | hqgrx:Ready@worker2, k58c4:Running(loading)@worker2
+[00:18:31]   replicas=2 updated=2 ready=1/2 | 2rhrl:Pending@-, k58c4:Ready@worker2
+[00:18:33]   replicas=2 updated=2 ready=1/2 | 2rhrl:Running(loading)@worker2, k58c4:Ready@worker2
+[00:18:45]   replicas=2 updated=2 ready=2/2 | 2rhrl:Ready@worker2, k58c4:Ready@worker2
+[00:18:45] 结果: READY — 2/2 ready in 30s
+[00:18:45] 推理验证: {"model": "llama-3-8b-instruct", "dtype": "bf16", "variant": null, "served_by": "ml-serve-worker2", "pod": "llama-3-8b-instruct-6d6675dd4d-2rhrl", "choices": [{"text": "(fake completion for: 'hello')"}]}
+{"result": "DEPLOYED", "plan_status": "OK", "replicas": 2, "detail": "2/2 ready in 30s"}

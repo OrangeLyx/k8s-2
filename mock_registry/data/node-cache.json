@@ -1,0 +1,12 @@
+{
+  "_comment": "模拟哪些节点上已经缓存了哪些镜像。seed_cache.sh 读这个文件，把镜像真正 kind load 到对应节点，K8s 会在 node.status.images 里如实汇报。",
+  "registry.internal/serving/vllm:0.6.3-cu124": [
+    "ml-serve-worker2"
+  ],
+  "registry.internal/serving/vllm:0.4.0-cu118": [
+    "ml-serve-worker"
+  ],
+  "registry.internal/serving/vllm:0.6.3-cu124-arm64": [
+    "ml-serve-worker4"
+  ]
+}

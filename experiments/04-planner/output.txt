@@ -1,0 +1,85 @@
+################ python planner.py llama-3-8b-instruct
+模型: llama-3-8b-instruct
+  · placement（人定）: NVIDIA-A100-SXM4-80GB × 1 卡 × 2 副本，不足时 reject
+  · capacity: NVIDIA-A100-SXM4-80GB 共 4 张，已用 0，空闲 4，单节点最大空闲 4 → 每副本 1 张可放 4 个副本
+  · skip registry.internal/serving/vllm:0.4.0-cu118: framework 0.4.0 < 0.5.0
+  · static FAIL registry.internal/serving/vllm:0.6.3-cu124-arm64: platform: node is linux/amd64, image only has linux/arm64 (exec format error)
+  · compat registry.internal/serving/vllm:0.6.3-cu124: static=WARN → PASS [cache] ok: model loaded, 1 test inference succeeded (checked 2026-12-11T07:35:01+00:00)
+  · 选中 registry.internal/serving/vllm:0.6.3-cu124（PASS，dtype=bf16）→ OK 2/2 副本 {'ml-serve-worker2': 2}
+
+结论: OK  副本 2/2
+镜像: registry.internal/serving/vllm:0.6.3-cu124  (PASS, verified=True, source=cache)
+      ml-serve-worker2: USE_CACHE 0s
+
+################ python planner.py qwen2.5-7b-instruct
+模型: qwen2.5-7b-instruct
+  · placement（人定）: Tesla-T4 × 1 卡 × 2 副本，不足时 reject
+  · capacity: Tesla-T4 共 4 张，已用 0，空闲 4，单节点最大空闲 4 → 每副本 1 张可放 4 个副本
+  · static FAIL registry.internal/serving/vllm:0.6.3-cu124: driver: driver 470 supports CUDA 11.4, image needs 12.4 (different major); arch: no kernel image for sm_75 (built for 8.0,8.6,8.9,9.0)
+  · static FAIL registry.internal/serving/vllm:0.6.3-cu124-arm64: platform: node is linux/amd64, image only has linux/arm64 (exec format error); driver: driver 470 supports CUDA 11.4, image needs 12.4 (different major); arch: no kernel image for sm_75 (built for 8.0,9.0 +PTX 9.0)
+  · static FAIL registry.internal/serving/vllm:0.10.1-cu129: driver: driver 470 supports CUDA 11.4, image needs 12.9 (different major); arch: no kernel image for sm_75 (built for 8.0,9.0,10.0,10.3)
+  · compat registry.internal/serving/vllm:0.4.0-cu118: static=WARN → PASS [cache] ok: model loaded, 1 test inference succeeded (checked 2026-12-11T07:35:01+00:00)
+  · 选中 registry.internal/serving/vllm:0.4.0-cu118（WARN，dtype=fp16）→ OK 2/2 副本 {'ml-serve-worker': 2}
+
+结论: OK  副本 2/2
+镜像: registry.internal/serving/vllm:0.4.0-cu118  (WARN, verified=True, source=cache)
+      ml-serve-worker: USE_CACHE 0s
+      warning: dtype: bf16 not supported on 7.5, degrade to fp16
+
+################ python planner.py llama-3-70b-instruct
+模型: llama-3-70b-instruct
+  · placement（人定）: NVIDIA-GB300 × 1 卡 × 1 副本，不足时 reject
+  · capacity: NVIDIA-GB300 共 4 张，已用 0，空闲 4，单节点最大空闲 4 → 每副本 1 张可放 4 个副本
+  · skip registry.internal/serving/vllm:0.4.0-cu118: framework 0.4.0 < 0.6.0
+  · static FAIL registry.internal/serving/vllm:0.6.3-cu124: platform: node is linux/arm64, image only has linux/amd64 (exec format error); arch: no kernel image for sm_103 (built for 8.0,8.6,8.9,9.0)
+  · compat registry.internal/serving/vllm:0.10.1-cu129: static=PASS → PASS [cache] ok: model loaded, 1 test inference succeeded (checked 2026-12-11T07:35:07+00:00)
+  · 选中 registry.internal/serving/vllm:0.10.1-cu129（PASS，dtype=bf16）→ OK 1/1 副本 {'ml-serve-worker4': 1}
+
+结论: OK  副本 1/1
+镜像: registry.internal/serving/vllm:0.10.1-cu129  (PASS, verified=True, source=cache)
+      ml-serve-worker4: PULL_MIRROR 31s
+
+################ python planner.py mistral-7b-instruct
+模型: mistral-7b-instruct
+  · placement（人定）: NVIDIA-H100-80GB-HBM3 × 1 卡 × 3 副本，不足时 partial
+  · capacity: NVIDIA-H100-80GB-HBM3 共 2 张，已用 0，空闲 2，单节点最大空闲 2 → 每副本 1 张可放 2 个副本
+  · 副本不够：PARTIAL，计划 2/3 个副本
+  · static FAIL registry.internal/serving/vllm:0.6.3-cu124-arm64: platform: node is linux/amd64, image only has linux/arm64 (exec format error)
+  · compat registry.internal/serving/vllm:0.6.3-cu124: static=PASS → PASS [cache] ok: model loaded, 1 test inference succeeded (checked 2026-12-11T07:35:23+00:00)
+  · 选中 registry.internal/serving/vllm:0.6.3-cu124（PASS，dtype=bf16）→ PARTIAL 2/3 副本 {'ml-serve-worker3': 2}
+
+结论: PARTIAL  副本 2/3
+镜像: registry.internal/serving/vllm:0.6.3-cu124  (PASS, verified=True, source=cache)
+      ml-serve-worker3: PULL_MIRROR 25s
+
+################ python planner.py qwen2.5-32b-instruct
+模型: qwen2.5-32b-instruct
+  · placement（人定）: NVIDIA-GB300 × 1 卡 × 1 副本，不足时 reject
+  · capacity: NVIDIA-GB300 共 4 张，已用 0，空闲 4，单节点最大空闲 4 → 每副本 1 张可放 4 个副本
+  · static FAIL registry.internal/serving/sglang:0.3.0-cu124: platform: node is linux/arm64, image only has linux/amd64 (exec format error); arch: no kernel image for sm_103 (built for 8.0,9.0)
+  · 人选的 NVIDIA-GB300 上没有可用镜像（不会自动换卡）
+
+结论: NO_COMPATIBLE_IMAGE  副本 0/1
+
+################ python -m capacity --detail
+23:37:36  GPU                       总数    已用    空闲       单节点最大空闲    排队Pod
+          NVIDIA-A100-SXM4-80GB       4      4      0               0         1
+              ml-serve-worker2: training/big-train-waiting 占 2 张 (Running)
+              ml-serve-worker2: training/train-job-d5f757db-p4khl 占 1 张 (Running)
+              ml-serve-worker2: training/train-job-d5f757db-snpgw 占 1 张 (Running)
+              排队: training/train-job-d5f757db-9cmff 要 1 张
+          NVIDIA-GB300                4      0      4               4         0
+          NVIDIA-H100-80GB-HBM3       2      0      2               2         0
+          Tesla-T4                    4      0      4               4         0
+
+################ curl /capacity/NVIDIA-A100-SXM4-80GB?gpus_per_replica=1
+{"total":4,"used":4,"free":0,"pending_gpus":1,"fit":{"gpus_per_replica":1,"replicas":0,"placement":{}}}
+
+################ python planner.py llama-3-8b-instruct（A100 被占用）
+模型: llama-3-8b-instruct
+  · placement（人定）: NVIDIA-A100-SXM4-80GB × 1 卡 × 2 副本，不足时 reject
+  · capacity: NVIDIA-A100-SXM4-80GB 共 4 张，已用 4，空闲 0，单节点最大空闲 0 → 每副本 1 张可放 0 个副本
+  · need 2 GPUs for 2 replicas, can fit 0; policy=reject → 停止，跳过冒烟测试（不浪费 GPU）
+  · 占卡的 Pod: training/big-train-waiting(2张@ml-serve-worker2), training/train-job-d5f757db-p4khl(1张@ml-serve-worker2), training/train-job-d5f757db-snpgw(1张@ml-serve-worker2)
+
+结论: INSUFFICIENT_GPU  副本 0/2

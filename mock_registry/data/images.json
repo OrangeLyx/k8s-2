@@ -1,0 +1,187 @@
+{
+  "images": [
+    {
+      "repository": "registry.internal/serving/vllm",
+      "tag": "0.6.3-cu124",
+      "digest": "sha256:80fa552a94e5e70765cddbe6948e4012363517f19ede3e6112397fad6b244e8c",
+      "size_gb": 12.4,
+      "platforms": [
+        "linux/amd64"
+      ],
+      "labels": {
+        "org.opencontainers.image.source": "https://git.internal/serving/vllm-image",
+        "org.opencontainers.image.revision": "ed55354",
+        "org.opencontainers.image.created": "2026-10-01T00:00:00Z",
+        "ai.lab.framework": "vllm",
+        "ai.lab.framework.version": "0.6.3",
+        "ai.lab.cuda.version": "12.4",
+        "ai.lab.torch.version": "2.4.0+cu124",
+        "ai.lab.cuda.arch_list": "8.0;8.6;8.9;9.0",
+        "ai.lab.cuda.ptx": "",
+        "ai.lab.features": "flash-attn-2,fp8"
+      },
+      "env": {
+        "CUDA_VERSION": "12.4",
+        "NVIDIA_REQUIRE_CUDA": "cuda>=12.4"
+      },
+      "sbom_ref": "sha256:a2a2b6e29434164829c94dd065cf794d3960135e5fd9fb2707fb9349c26ba4b0",
+      "signed": true,
+      "mirrored": true
+    },
+    {
+      "repository": "registry.internal/serving/vllm",
+      "tag": "0.4.0-cu118",
+      "digest": "sha256:b78b9ddf9e3e673cdd41c144b8049a5fc4ba4ae9f99bbb256c84d6d17f846196",
+      "size_gb": 9.8,
+      "platforms": [
+        "linux/amd64"
+      ],
+      "labels": {
+        "org.opencontainers.image.source": "https://git.internal/serving/vllm-image",
+        "org.opencontainers.image.revision": "55d11a5",
+        "org.opencontainers.image.created": "2024-04-01T00:00:00Z",
+        "ai.lab.framework": "vllm",
+        "ai.lab.framework.version": "0.4.0",
+        "ai.lab.cuda.version": "11.8",
+        "ai.lab.torch.version": "2.1.2+cu118",
+        "ai.lab.cuda.arch_list": "7.0;7.5;8.0;8.6;9.0",
+        "ai.lab.cuda.ptx": "",
+        "ai.lab.features": ""
+      },
+      "env": {
+        "CUDA_VERSION": "11.8",
+        "NVIDIA_REQUIRE_CUDA": "cuda>=11.8"
+      },
+      "sbom_ref": "sha256:a7ba9c8f3573524010a4560ca168e2cecb2392320ce9f5cbd356dd1c68fd630e",
+      "signed": true,
+      "mirrored": false
+    },
+    {
+      "repository": "registry.internal/serving/vllm",
+      "tag": "0.6.3-cu124-arm64",
+      "digest": "sha256:547119736305eb53351f35432de7b920c0fed861ac6eeec384b80b716a5bb75d",
+      "size_gb": 11.9,
+      "platforms": [
+        "linux/arm64"
+      ],
+      "labels": {
+        "org.opencontainers.image.source": "https://git.internal/serving/vllm-image",
+        "org.opencontainers.image.revision": "b6e8e58",
+        "org.opencontainers.image.created": "2026-10-01T00:00:00Z",
+        "ai.lab.framework": "vllm",
+        "ai.lab.framework.version": "0.6.3",
+        "ai.lab.cuda.version": "12.4",
+        "ai.lab.torch.version": "2.4.0+cu124",
+        "ai.lab.cuda.arch_list": "8.0;9.0",
+        "ai.lab.cuda.ptx": "9.0",
+        "ai.lab.features": "flash-attn-2,fp8"
+      },
+      "env": {
+        "CUDA_VERSION": "12.4",
+        "NVIDIA_REQUIRE_CUDA": "cuda>=12.4"
+      },
+      "sbom_ref": "sha256:3c393ec072508aa28742ee475169979cea0de1b3dbd0e940cee6cdf1416b1bc8",
+      "signed": true,
+      "mirrored": true
+    },
+    {
+      "repository": "registry.internal/serving/vllm",
+      "tag": "0.10.1-cu129",
+      "digest": "sha256:08b9d9c7b408a237a2a9054318aabd41e2b8325b63d937b1af2e7be62fdbd34e",
+      "size_gb": 15.2,
+      "platforms": [
+        "linux/amd64",
+        "linux/arm64"
+      ],
+      "labels": {
+        "org.opencontainers.image.source": "https://git.internal/serving/vllm-image",
+        "org.opencontainers.image.revision": "b9ec0b8",
+        "org.opencontainers.image.created": "2026-11-15T00:00:00Z",
+        "ai.lab.framework": "vllm",
+        "ai.lab.framework.version": "0.10.1",
+        "ai.lab.cuda.version": "12.9",
+        "ai.lab.torch.version": "2.8.0+cu129",
+        "ai.lab.cuda.arch_list": "8.0;9.0;10.0;10.3",
+        "ai.lab.cuda.ptx": "",
+        "ai.lab.features": "flash-attn-2,fp8,fp4"
+      },
+      "env": {
+        "CUDA_VERSION": "12.9",
+        "NVIDIA_REQUIRE_CUDA": "cuda>=12.9"
+      },
+      "sbom_ref": "sha256:d105b9607331a3905624deca503e47c550948994a3afa3cdd831e3437d791d31",
+      "signed": true,
+      "mirrored": true,
+      "_truth": {
+        "_comment": "模拟现实：静态检查看不到。vLLM 用 Triton 在运行时生成 PTX，驱动比镜像 CUDA 旧时 JIT 失败",
+        "broken_when_driver_cuda_below": "12.8",
+        "error": "CUDA error: the provided PTX was compiled with an unsupported toolchain"
+      }
+    },
+    {
+      "repository": "registry.internal/serving/trtllm",
+      "tag": "0.10-a100-engine",
+      "digest": "sha256:947d44a1dcd8bc9a1556018a2ccf6ce69c80fb8ee12e39177564fd2bda8fb777",
+      "size_gb": 18.5,
+      "platforms": [
+        "linux/amd64"
+      ],
+      "labels": {
+        "org.opencontainers.image.source": "https://git.internal/serving/trtllm-image",
+        "org.opencontainers.image.revision": "f36e92e",
+        "org.opencontainers.image.created": "2026-10-01T00:00:00Z",
+        "ai.lab.framework": "trtllm",
+        "ai.lab.framework.version": "0.10.0",
+        "ai.lab.cuda.version": "12.2",
+        "ai.lab.torch.version": "",
+        "ai.lab.cuda.arch_list": "8.0",
+        "ai.lab.cuda.ptx": "",
+        "ai.lab.features": "",
+        "ai.lab.engine.gpu_product": "NVIDIA-A100-SXM4-80GB",
+        "ai.lab.engine.tensorrt_version": "10.0.1"
+      },
+      "env": {
+        "CUDA_VERSION": "12.2",
+        "NVIDIA_REQUIRE_CUDA": "cuda>=12.2"
+      },
+      "sbom_ref": "sha256:a4ad18bb0f3edb735d0be76f8ccb6237ed830f7fb55e3e216bce87f2faa14fc6",
+      "signed": true,
+      "mirrored": false
+    },
+    {
+      "repository": "registry.internal/serving/sglang",
+      "tag": "0.3.0-cu124",
+      "digest": "sha256:0778195f702ba561965725f7419adde2936bcb116fee252d0ce046a1064a6d3f",
+      "size_gb": 13.0,
+      "platforms": [
+        "linux/amd64"
+      ],
+      "labels": {
+        "org.opencontainers.image.source": "https://git.internal/serving/sglang-image",
+        "org.opencontainers.image.revision": "cf3bc25",
+        "org.opencontainers.image.created": "2026-10-01T00:00:00Z",
+        "ai.lab.framework": "sglang",
+        "ai.lab.framework.version": "0.3.0",
+        "ai.lab.cuda.version": "12.4",
+        "ai.lab.torch.version": "2.4.0+cu124",
+        "ai.lab.cuda.arch_list": "8.0;9.0",
+        "ai.lab.cuda.ptx": "",
+        "ai.lab.features": "flash-attn-2,fp8"
+      },
+      "env": {
+        "CUDA_VERSION": "12.4",
+        "NVIDIA_REQUIRE_CUDA": "cuda>=12.4"
+      },
+      "sbom_ref": "sha256:c1be7f8e81b77aa44d20aa8636d032238776f28fc68a02b0cd950864774a6332",
+      "signed": true,
+      "mirrored": true,
+      "_truth": {
+        "_comment": "模拟现实：LABEL 写了 9.0，但自带的一个自定义算子只编了 sm_80",
+        "broken_on": [
+          "NVIDIA-H100-80GB-HBM3"
+        ],
+        "error": "CUDA error: no kernel image is available for execution on the device (sgl_kernel.moe_align, built for sm_80)"
+      }
+    }
+  ]
+}
