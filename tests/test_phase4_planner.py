@@ -143,3 +143,13 @@ def test_plan_partial(reg, matrix):
 def test_plan_no_compatible_image(reg, matrix):
     pl = plan("qwen2.5-32b-instruct", reg, FakeCapacity({"NVIDIA-GB300": [(4, 4)]}), matrix, FakeRunner({}))
     assert pl["status"] == "NO_COMPATIBLE_IMAGE"
+
+
+def test_not_ready_node_has_no_free_gpus():
+    # 节点挂了：卡还在 allocatable 里，但不能算空闲（Phase 6 演练 node-down 时发现的问题）
+    core = fake_core([("w3", H100, 2)], [])
+    core_nodes = core.list_node().items
+    core_nodes[0].status.conditions = [NS(type="Ready", status="Unknown")]
+    core.list_node = lambda **kw: NS(items=core_nodes)
+    s = summarize(H100, snapshot(core)[H100], per_replica=1)
+    assert (s["total"], s["free"], s["not_ready_nodes"], s["fit"]["replicas"]) == (0, 0, ["w3"], 0)

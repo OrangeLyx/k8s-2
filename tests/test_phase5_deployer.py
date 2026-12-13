@@ -54,3 +54,9 @@ def test_names_are_valid_dns1035():
     for obj in (dep, svc):
         assert re.fullmatch(r"[a-z]([-a-z0-9]*[a-z0-9])?", obj["metadata"]["name"])
     assert dep["metadata"]["labels"]["lab/model"] == "qwen2.5-7b-instruct"
+
+
+def test_fast_eviction_when_node_fails():
+    tol = manifests(MODEL, PLAN, 9)[0]["spec"]["template"]["spec"]["tolerations"]
+    evict = {t["key"]: t["tolerationSeconds"] for t in tol if t["effect"] == "NoExecute"}
+    assert evict == {"node.kubernetes.io/not-ready": 30, "node.kubernetes.io/unreachable": 30}   # 默认 300

@@ -40,6 +40,7 @@ TIME_SCALE = 0.1          # 模型加载时间缩短为 1/10，否则实验要�
 PROBE_PERIOD = 2
 LIVENESS = {"period": 5, "failures": 3}   # 连续 3 次（约 15 秒）失败就重启容器
 GPU_TAKEN_GRACE = 6       # Pending(Insufficient) 持续这么久才判定为"卡被抢"
+EVICT_AFTER = 30          # 节点失联多少秒后驱逐 Pod（K8s 默认 300）
 
 
 def k8s_name(model_name: str) -> str:
@@ -111,7 +112,14 @@ def manifests(model: dict, pl: dict, load_time: float, startup_probe: bool = Tru
                 "spec": {
                     "terminationGracePeriodSeconds": 2,
                     "nodeSelector": {"nvidia.com/gpu.product": pl["gpu_product"]},
-                    "tolerations": [{"key": "nvidia.com/gpu", "operator": "Exists", "effect": "NoSchedule"}],
+                    "tolerations": [
+                        {"key": "nvidia.com/gpu", "operator": "Exists", "effect": "NoSchedule"},
+                        # 节点 NotReady / 失联时，K8s 默认等 300 秒才驱逐 Pod，在线服务等不起，改成 30 秒
+                        {"key": "node.kubernetes.io/not-ready", "operator": "Exists", "effect": "NoExecute",
+                         "tolerationSeconds": EVICT_AFTER},
+                        {"key": "node.kubernetes.io/unreachable", "operator": "Exists", "effect": "NoExecute",
+                         "tolerationSeconds": EVICT_AFTER},
+                    ],
                     "containers": [container],
                 },
             },
@@ -303,7 +311,8 @@ def try_inference(name: str, pod: str, port: int) -> str:
 # ---------------------------------------------------------------------------
 
 def deploy(model_name: str, reg: RegistryClient, cap: RegistryClient, startup_probe: bool = True,
-           max_surge: int = 0, fail_mode: str = "", race: bool = False, smoke: bool = True) -> dict:
+           max_surge: int = 0, fail_mode: str = "", race: bool = False, smoke: bool = True,
+           distribute: bool = True) -> dict:
     kube = Kube()
     kube.ensure_namespace()
     name = k8s_name(model_name)
@@ -330,9 +339,12 @@ def deploy(model_name: str, reg: RegistryClient, cap: RegistryClient, startup_pr
     if race:
         _occupy_all(kube, pl["gpu_product"], pl["capacity"]["free"])
 
-    # ② 镜像分发
-    distribute_image(pl["image"]["ref"], pl["image"]["pull"], list(pl["node_allocation"]) or
-                     list(pl["image"]["pull"]))
+    # ② 镜像分发（distribute=False：不帮忙分发，让节点自己去 registry.internal 拉，用于演练拉取失败）
+    if distribute:
+        distribute_image(pl["image"]["ref"], pl["image"]["pull"], list(pl["node_allocation"]) or
+                         list(pl["image"]["pull"]))
+    else:
+        log("跳过镜像分发：节点要自己从 registry.internal 拉取")
 
     # ③ 提交
     load_time = round(model["serving"]["load_time_seconds"] * TIME_SCALE, 1)

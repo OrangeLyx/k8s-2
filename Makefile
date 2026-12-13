@@ -1,4 +1,4 @@
-.PHONY: setup gpu verify nodes clean venv seed registry resolve test matrix compat capacity watch smoke smoke-show plan deploy status undeploy
+.PHONY: setup gpu verify nodes clean venv seed registry resolve test matrix compat capacity watch smoke smoke-show plan deploy status undeploy e2e drill
 VENV := source .venv/bin/activate &&
 SHELL := /bin/bash
 
@@ -34,3 +34,7 @@ plan:     ; $(VENV) python planner.py $(MODEL)                 # make plan MODEL
 deploy:   ; $(VENV) python deployer.py deploy $(MODEL) $(ARGS)  # make deploy MODEL=llama-3-8b-instruct ARGS=--no-startup-probe
 status:   ; $(VENV) python deployer.py status
 undeploy: ; $(VENV) python deployer.py delete $(MODEL)
+
+# ---- Phase 6：一条命令 + 故障演练（自动启动/关闭两个 API）----
+e2e:   ; $(VENV) python cli.py deploy $(MODEL) $(ARGS)        # make e2e MODEL=llama-3-8b-instruct
+drill: ; $(VENV) python cli.py drill $(NAME)                  # make drill NAME=registry|image-pull|node-down

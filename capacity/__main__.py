@@ -14,8 +14,9 @@ def render(core, detail: bool) -> str:
     lines = [f"{datetime.now():%H:%M:%S}  {'GPU':<24}{'总数':>4}{'已用':>6}{'空闲':>6}{'单节点最大空闲':>14}{'排队Pod':>9}"]
     for product, entry in snap.items():
         s = summarize(product, entry)
+        bad = f"   ⚠ NotReady: {', '.join(s['not_ready_nodes'])}" if s["not_ready_nodes"] else ""
         lines.append(f"          {product:<24}{s['total']:>5}{s['used']:>7}{s['free']:>7}"
-                     f"{s['largest_free_on_one_node']:>16}{s['pending_pods']:>10}")
+                     f"{s['largest_free_on_one_node']:>16}{s['pending_pods']:>10}{bad}")
         if detail:
             for n in entry["nodes"]:
                 for p in n.pods:

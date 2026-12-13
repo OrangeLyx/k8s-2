@@ -1,0 +1,84 @@
+# 2026-12-12 18:45 故障演练（python cli.py drill ...）
+
+############ python cli.py drill registry
+[18:42:56] 演练 registry：镜像仓库 API 30% 的请求返回 503，部署 qwen2.5-7b-instruct
+[18:42:57] 新建部署 qwen2.5-7b-instruct（K8s 名字 qwen2-5-7b-instruct）
+           [retry] GET /models/qwen2.5-7b-instruct: HTTP 503, retry 1/4 in 0.13s
+           [retry] GET /images: HTTP 503, retry 1/4 in 0.19s
+           [retry] GET /images: HTTP 503, retry 2/4 in 0.52s
+           [retry] GET /images/sha256:b78b9ddf9e3e673cdd41c144b8049a5fc4ba4ae9f99bbb256c84d6d17f846196: HTTP 503, retry 1/4 in 0.18s
+           [retry] GET /images/sha256:547119736305eb53351f35432de7b920c0fed861ac6eeec384b80b716a5bb75d: HTTP 503, retry 1/4 in 0.24s
+[18:42:58]   plan · placement（人定）: Tesla-T4 × 1 卡 × 2 副本，不足时 reject
+[18:42:58]   plan · capacity: Tesla-T4 共 4 张，已用 0，空闲 4，单节点最大空闲 4 → 每副本 1 张可放 4 个副本
+[18:42:58]   plan · compat registry.internal/serving/vllm:0.4.0-cu118: static=WARN → PASS [cache] ok: model loaded, 1 test inference succeeded (checked 2026-12-11T07:38:16+00:00)
+[18:42:58]   plan · 选中 registry.internal/serving/vllm:0.4.0-cu118（WARN，dtype=fp16）→ OK 2/2 副本 {'ml-serve-worker': 2}
+[18:42:58] 镜像 registry.internal/serving/vllm:0.4.0-cu118 已缓存在 ml-serve-worker，不用拉取
+[18:42:58] 提交 Deployment: 2 副本 × 1 张 Tesla-T4，镜像 registry.internal/serving/vllm:0.4.0-cu118，模型加载约 8.0s，startupProbe 最多等 14s，liveness 连续失败 3×5s 就重启，maxSurge=0
+[18:42:58]   replicas=0 updated=0 ready=0/2 | 
+[18:43:00]   replicas=2 updated=2 ready=0/2 | 2tgjw:Running(loading)@worker, bdrt8:Running(loading)@worker
+[18:43:12]   replicas=2 updated=2 ready=2/2 | 2tgjw:Ready@worker, bdrt8:Ready@worker
+[18:43:12] 结果: READY — 2/2 ready in 14s
+[18:43:13] 推理验证: {"model": "qwen2.5-7b-instruct", "dtype": "fp16", "variant": null, "served_by": "ml-serve-worker", "pod": "qwen2-5-7b-instruct-7f4cf56787-2tgjw", "choices": [{"text": "(fake completion for: 'hello')"}]}
+[18:43:13] registry 请求总数 17（包括重试）
+{'result': 'DEPLOYED', 'plan_status': 'OK', 'replicas': 2, 'detail': '2/2 ready in 14s'}
+
+############ python cli.py drill image-pull
+[18:43:14] 演练 image-pull：registry.internal/serving/trtllm:0.10-a100-engine 不在 A100 节点上，也不帮忙分发，让节点自己去 registry.internal 拉
+[18:43:15] 新建部署 llama-3-8b-trtllm（K8s 名字 llama-3-8b-trtllm）
+[18:43:15]   plan · placement（人定）: NVIDIA-A100-SXM4-80GB × 1 卡 × 1 副本，不足时 reject
+[18:43:15]   plan · capacity: NVIDIA-A100-SXM4-80GB 共 4 张，已用 2，空闲 2，单节点最大空闲 2 → 每副本 1 张可放 2 个副本
+[18:43:15]   plan · compat registry.internal/serving/trtllm:0.10-a100-engine: static=PASS → PASS [cache] ok: model loaded, 1 test inference succeeded (checked 2026-12-11T07:38:18+00:00)
+[18:43:15]   plan · 选中 registry.internal/serving/trtllm:0.10-a100-engine（PASS，dtype=fp16）→ OK 1/1 副本 {'ml-serve-worker2': 1}
+[18:43:15] 跳过镜像分发：节点要自己从 registry.internal 拉取
+[18:43:15] 提交 Deployment: 1 副本 × 1 张 NVIDIA-A100-SXM4-80GB，镜像 registry.internal/serving/trtllm:0.10-a100-engine，模型加载约 4.0s，startupProbe 最多等 8s，liveness 连续失败 3×5s 就重启，maxSurge=0
+[18:43:15]   replicas=0 updated=0 ready=0/1 | 
+[18:43:17]   replicas=1 updated=1 ready=0/1 | t9k87:ErrImagePull@worker2
+[18:43:17] 结果: IMAGE_PULL — llama-3-8b-trtllm-77685c6cf9-t9k87: ErrImagePull failed to pull and unpack image "registry.internal/serving/trtllm:0.10-a100-engine": failed to resolve reference "registry.internal/serving/trtllm:0.10-a100-engine": failed to do request: Head "https://registry.internal/v2/serving/trtllm/manifests/0.10-a100-engine": dial tcp: lookup registry.internal on 192.168.65.254:53: no such host
+[18:43:17] 回滚：删除新建的 Deployment 和 Service
+{'result': 'ROLLED_BACK', 'reason': 'IMAGE_PULL', 'detail': 'llama-3-8b-trtllm-77685c6cf9-t9k87: ErrImagePull failed to pull and unpack image "registry.internal/serving/trtllm:0.10-a100-engine": failed to resolve reference "registry.internal/serving/trtllm:0.10-a100-engine": failed to do request: Head "https://registry.internal/v2/serving/trtllm/manifests/0.10-a100-engine": dial tcp: lookup registry.internal on 192.168.65.254:53: no such host'}
+
+############ python cli.py drill node-down
+[18:43:31] mistral-7b-instruct 还没部署，先部署
+[18:43:31] 新建部署 mistral-7b-instruct（K8s 名字 mistral-7b-instruct）
+[18:43:32]   plan · placement（人定）: NVIDIA-H100-80GB-HBM3 × 1 卡 × 3 副本，不足时 partial
+[18:43:32]   plan · capacity: NVIDIA-H100-80GB-HBM3 共 2 张，已用 0，空闲 2，单节点最大空闲 2 → 每副本 1 张可放 2 个副本
+[18:43:32]   plan · 副本不够：PARTIAL，计划 2/3 个副本
+[18:43:32]   plan · compat registry.internal/serving/vllm:0.6.3-cu124: static=PASS → PASS [cache] ok: model loaded, 1 test inference succeeded (checked 2026-12-11T07:38:16+00:00)
+[18:43:32]   plan · 选中 registry.internal/serving/vllm:0.6.3-cu124（PASS，dtype=bf16）→ PARTIAL 2/3 副本 {'ml-serve-worker3': 2}
+[18:43:32] 镜像 registry.internal/serving/vllm:0.6.3-cu124 已缓存在 ml-serve-worker3，不用拉取
+[18:43:32] 提交 Deployment: 2 副本 × 1 张 NVIDIA-H100-80GB-HBM3，镜像 registry.internal/serving/vllm:0.6.3-cu124，模型加载约 7.0s，startupProbe 最多等 14s，liveness 连续失败 3×5s 就重启，maxSurge=0
+[18:43:32]   replicas=0 updated=0 ready=0/2 | 
+[18:43:34]   replicas=2 updated=2 ready=0/2 | 7bghf:Running(loading)@worker3, xkfbt:Running(loading)@worker3
+[18:43:44]   replicas=2 updated=2 ready=2/2 | 7bghf:Ready@worker3, xkfbt:Ready@worker3
+[18:43:44] 结果: READY — 2/2 ready in 12s
+[18:43:44] 推理验证: {"model": "mistral-7b-instruct", "dtype": "bf16", "variant": null, "served_by": "ml-serve-worker3", "pod": "mistral-7b-instruct-59fb6fb746-7bghf", "choices": [{"text": "(fake completion for: 'hello')"}]}
+[18:43:44] 演练 node-down：mistral-7b-instruct 有 2 个副本在 ml-serve-worker3（H100）上，现在停掉这台节点
+[18:43:44] +    0s  docker stop ml-serve-worker3
+[18:43:45] +    1s  node=True    | pods: 7bghf:Ready@worker3, xkfbt:Ready@worker3 | H100 可用 2 张，空闲 0，排队 0
+[18:44:27] +   42s  node=Unknown | pods: 7bghf:Ready@worker3, xkfbt:Ready@worker3 | H100 可用 0 张，空闲 0，排队 0 NotReady=['ml-serve-worker3']
+[18:44:57] +   73s  node=Unknown | pods: 56c6w:Pending@-, 6fwz7:Pending@-, 7bghf:Terminating@worker3, xkfbt:Terminating@worker3 | H100 可用 0 张，空闲 0，排队 2 NotReady=['ml-serve-worker3']
+[18:44:57] +   73s  旧 Pod 已被驱逐，新 Pod 在排队
+[18:44:57] +   73s  兼容性：Pod 只会等 H100（nodeSelector），不会漂到别的卡。假如漂过去，静态检查结果: {'T4': 'FAIL', 'A100': 'WARN', 'GB300': 'FAIL'}
+[18:44:57] +   73s  docker start ml-serve-worker3
+[18:44:58] +   73s  node=Unknown | pods: 56c6w:Pending@-, 6fwz7:Pending@-, 7bghf:Terminating@worker3, xkfbt:Terminating@worker3 | H100 可用 0 张，空闲 0，排队 2 NotReady=['ml-serve-worker3']
+[18:45:00] +   76s  node=True    | pods: 56c6w:Pending@-, 6fwz7:Pending@-, 7bghf:Terminating@worker3, xkfbt:Terminating@worker3 | H100 可用 2 张，空闲 0，排队 2
+[18:45:02] +   78s  node=True    | pods: 56c6w:Running(loading)@worker3, 6fwz7:Running(loading)@worker3 | H100 可用 2 张，空闲 0，排队 0
+[18:45:10] +   86s  node=True    | pods: 56c6w:Ready@worker3, 6fwz7:Running(loading)@worker3 | H100 可用 2 张，空闲 0，排队 0
+[18:45:12] +   88s  node=True    | pods: 56c6w:Ready@worker3, 6fwz7:Ready@worker3 | H100 可用 2 张，空闲 0，排队 0
+[18:45:12] +   88s  恢复完成：2/2 Ready
+
+时间线：
++    0s  docker stop ml-serve-worker3
++    1s  node=True    | pods: 7bghf:Ready@worker3, xkfbt:Ready@worker3 | H100 可用 2 张，空闲 0，排队 0
++   42s  node=Unknown | pods: 7bghf:Ready@worker3, xkfbt:Ready@worker3 | H100 可用 0 张，空闲 0，排队 0 NotReady=['ml-serve-worker3']
++   73s  node=Unknown | pods: 56c6w:Pending@-, 6fwz7:Pending@-, 7bghf:Terminating@worker3, xkfbt:Terminating@worker3 | H100 可用 0 张，空闲 0，排队 2 NotReady=['ml-serve-worker3']
++   73s  旧 Pod 已被驱逐，新 Pod 在排队
++   73s  兼容性：Pod 只会等 H100（nodeSelector），不会漂到别的卡。假如漂过去，静态检查结果: {'T4': 'FAIL', 'A100': 'WARN', 'GB300': 'FAIL'}
++   73s  docker start ml-serve-worker3
++   73s  node=Unknown | pods: 56c6w:Pending@-, 6fwz7:Pending@-, 7bghf:Terminating@worker3, xkfbt:Terminating@worker3 | H100 可用 0 张，空闲 0，排队 2 NotReady=['ml-serve-worker3']
++   76s  node=True    | pods: 56c6w:Pending@-, 6fwz7:Pending@-, 7bghf:Terminating@worker3, xkfbt:Terminating@worker3 | H100 可用 2 张，空闲 0，排队 2
++   78s  node=True    | pods: 56c6w:Running(loading)@worker3, 6fwz7:Running(loading)@worker3 | H100 可用 2 张，空闲 0，排队 0
++   86s  node=True    | pods: 56c6w:Ready@worker3, 6fwz7:Running(loading)@worker3 | H100 可用 2 张，空闲 0，排队 0
++   88s  node=True    | pods: 56c6w:Ready@worker3, 6fwz7:Ready@worker3 | H100 可用 2 张，空闲 0，排队 0
++   88s  恢复完成：2/2 Ready
+{'result': 'RECOVERED'}

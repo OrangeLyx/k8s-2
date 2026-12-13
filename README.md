@@ -63,6 +63,12 @@ make deploy MODEL=llama-3-70b-instruct ARGS=--no-startup-probe   # 观察 CrashL
 make deploy MODEL=qwen2.5-7b-instruct ARGS=--race                # 检查之后卡被抢
 make status
 make undeploy MODEL=llama-3-8b-instruct
+
+# Phase 6：一条命令，自动启动和关闭两个 API
+make e2e MODEL=llama-3-8b-instruct
+make drill NAME=registry               # 镜像仓库 30% 返回 503
+make drill NAME=image-pull             # 镜像拉不下来
+make drill NAME=node-down              # 停掉 H100 节点（约 90 秒）
 ```
 
 节点信息只在 [`cluster/gpu-nodes.json`](cluster/gpu-nodes.json) 一个地方定义，`setup-gpu.sh` 和后面阶段的代码都读这个文件。
@@ -240,6 +246,33 @@ preemption: 0/5 nodes are available: 5 Preemption is not helpful ← 占卡的 P
 | 更新后立刻报 READY | 提交更新的一瞬间，status 还是旧版本的 2/2 | 和 `kubectl rollout status` 一样，等 `observedGeneration ≥ generation` 才相信 status |
 | 根因被掩盖 | 第 1 个容器 OOM 退出（exit 1），第 2 个容器在加载中被 startup probe 杀掉（137）。只看最后一次失败，只能看到 probe | 每次重启都立刻记下退出码和崩溃前日志（相当于 `kubectl logs --previous`），报告完整的失败历史；只看 Killing 事件，不看 readiness 失败 |
 
+## Phase 6 结果：故障演练
+
+原始输出见 [experiments/06-drills/output.txt](experiments/06-drills/output.txt)。
+
+| 演练 | 结果 |
+|---|---|
+| `registry`：镜像仓库 API 30% 返回 503 | **部署成功**：17 次请求里 5 次 503，全靠重试扛过去 |
+| `image-pull`：节点自己去拉镜像，`registry.internal` 不存在 | **2 秒识别 ErrImagePull → 回滚**。报错里能看到 OCI 协议的请求：`HEAD /v2/serving/trtllm/manifests/0.10-a100-engine` |
+| `node-down`：停掉 H100 节点 | **88 秒恢复**，时间线见下表 |
+
+**node-down 时间线：**
+
+| 时间 | 事件 |
+|---|---|
+| 0s | `docker stop` H100 节点 |
+| 0–42s | **盲区**：节点已经死了，K8s 还不知道，Pod 还显示 Ready |
+| 42s | 节点 NotReady；容量 API 显示 H100 可用 0 张 |
+| 73s | 42s + 30s 容忍期 → 驱逐。旧 Pod 卡在 Terminating（节点失联，没法确认它们真的停了），新 Pod 排队 |
+| 73s | 新 Pod 被 nodeSelector 钉在 H100 上，**不会漂到不兼容的卡**（T4 / GB300 都是 FAIL） |
+| 76s → 88s | 节点恢复 → 新 Pod 调度、加载 → 2/2 Ready |
+
+**演练暴露并修掉的 2 个问题：**
+- **容量 API 没看节点是否健康**：节点挂了，它的卡还被算成空闲。改成只统计 Ready、没被 cordon 的节点
+- **默认 300 秒才驱逐**：K8s 默认给 Pod 加上 300 秒的 `not-ready` / `unreachable` 容忍，在线服务等不起，改成 30 秒
+
+**演练揭示的设计问题（没改，记录下来）**：2 个副本都在同一台 H100 节点上，节点一挂服务就**完全中断**。副本数再多，放在同一台机器上也是单点故障。真实环境里同一种卡至少要有 2 台节点，再用 `topologySpreadConstraints` 把副本分散开。
+
 ## 架构
 
 ```text
@@ -259,8 +292,8 @@ deploy 请求 ─▶ ① Resolver ─▶ ② CompatChecker ─▶ ③ Planner �
 - [x] Phase 3：冒烟测试 Job + 兼容性矩阵缓存（`compat/smoke.py`），抓出 3 个静态检查看不到的隐藏缺陷
 - [x] Phase 4：容量 API（`capacity/`，实时读集群）+ Planner（`planner.py`），6 个场景全部符合预期
 - [x] Phase 5：Deployer（`deployer.py`）+ 假推理服务（`fake_server/`），7 个场景全部符合预期，修了 3 个真实 bug
-- [ ] Phase 6：端到端 CLI + 故障演练（`cli.py`、`experiments/`）
-- [ ] 面试题整理（`docs/interview.md`）
+- [x] Phase 6：端到端 CLI + 3 个故障演练（`cli.py`），修了 2 个只有节点故障才会暴露的问题
+- [x] 面试手册（[`docs/interview.md`](docs/interview.md)）：13 个主题 + 12 道追问，数字全部来自真实实验
 
 ## 关键实验场景（Phase 4–6 要验证的）
 

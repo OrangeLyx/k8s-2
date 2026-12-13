@@ -34,6 +34,7 @@ class NodeCap:
     total: int
     labels: dict = field(default_factory=dict)
     pods: list[PodUse] = field(default_factory=list)
+    ready: bool = True          # NotReady 或被 cordon 的节点：卡还在，但不能用
 
     @property
     def used(self) -> int:
@@ -41,7 +42,7 @@ class NodeCap:
 
     @property
     def free(self) -> int:
-        return max(self.total - self.used, 0)
+        return max(self.total - self.used, 0) if self.ready else 0
 
 
 def gpu_request(pod) -> int:
@@ -59,6 +60,15 @@ def fit(nodes: list[NodeCap], per_replica: int) -> tuple[int, dict[str, int]]:
     return sum(placement.values()), placement
 
 
+def _usable(node) -> bool:
+    """节点 Ready 且没有被 cordon（unschedulable）才算可用。"""
+    for c in getattr(node.status, "conditions", None) or []:
+        if c.type == "Ready" and c.status != "True":
+            return False
+    spec = getattr(node, "spec", None)
+    return not (spec and getattr(spec, "unschedulable", False))
+
+
 def snapshot(core, exclude: str | None = None) -> dict[str, dict]:
     """{gpu_product: {"nodes": [NodeCap], "pending": [PodUse]}}
 
@@ -69,7 +79,8 @@ def snapshot(core, exclude: str | None = None) -> dict[str, dict]:
     product_of: dict[str, str] = {}
     for node in core.list_node(label_selector=PRODUCT).items:
         total = int((node.status.allocatable or {}).get(GPU, 0))
-        by_node[node.metadata.name] = NodeCap(node.metadata.name, total, dict(node.metadata.labels))
+        ready = _usable(node)
+        by_node[node.metadata.name] = NodeCap(node.metadata.name, total, dict(node.metadata.labels), ready=ready)
         product_of[node.metadata.name] = node.metadata.labels[PRODUCT]
 
     out = {p: {"nodes": [], "pending": []} for p in sorted(set(product_of.values()))}
@@ -98,7 +109,8 @@ def summarize(product: str, entry: dict, per_replica: int | None = None) -> dict
     nodes: list[NodeCap] = entry["nodes"]
     d = {
         "gpu_product": product,
-        "total": sum(n.total for n in nodes),
+        "total": sum(n.total for n in nodes if n.ready),
+        "not_ready_nodes": [n.name for n in nodes if not n.ready],
         "used": sum(n.used for n in nodes),
         "free": sum(n.free for n in nodes),
         "largest_free_on_one_node": max((n.free for n in nodes), default=0),
@@ -106,7 +118,7 @@ def summarize(product: str, entry: dict, per_replica: int | None = None) -> dict
         "pending_gpus": sum(p.gpus for p in entry["pending"]),
     }
     if per_replica is not None:
-        d["nodes"] = [{"name": n.name, "total": n.total, "used": n.used, "free": n.free,
+        d["nodes"] = [{"name": n.name, "ready": n.ready, "total": n.total, "used": n.used, "free": n.free,
                        "pods": [p.as_dict() for p in n.pods],
                        "labels": {k: v for k, v in n.labels.items() if k.startswith(("nvidia.com/", "lab/"))}}
                       for n in nodes]
