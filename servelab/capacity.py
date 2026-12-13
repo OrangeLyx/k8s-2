@@ -10,9 +10,9 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from datetime import datetime
 
-GPU = "nvidia.com/gpu"
-PRODUCT = "nvidia.com/gpu.product"
+from servelab.config import GPU_PRODUCT_LABEL as PRODUCT, GPU_RESOURCE as GPU
 
 
 @dataclass
@@ -126,3 +126,21 @@ def summarize(product: str, entry: dict, per_replica: int | None = None) -> dict
         replicas, placement = fit(nodes, per_replica)
         d["fit"] = {"gpus_per_replica": per_replica, "replicas": replicas, "placement": placement}
     return d
+
+
+def render(core, detail: bool = False) -> str:
+    """终端表格：每种卡的总数 / 已用 / 空闲 / 排队。"""
+    snap = snapshot(core)
+    lines = [f"{datetime.now():%H:%M:%S}  {'GPU':<24}{'总数':>4}{'已用':>6}{'空闲':>6}{'单节点最大空闲':>14}{'排队Pod':>9}"]
+    for product, entry in snap.items():
+        s = summarize(product, entry)
+        bad = f"   ⚠ NotReady: {', '.join(s['not_ready_nodes'])}" if s["not_ready_nodes"] else ""
+        lines.append(f"          {product:<24}{s['total']:>5}{s['used']:>7}{s['free']:>7}"
+                     f"{s['largest_free_on_one_node']:>16}{s['pending_pods']:>10}{bad}")
+        if detail:
+            for n in entry["nodes"]:
+                for p in n.pods:
+                    lines.append(f"              {n.name}: {p.namespace}/{p.name} 占 {p.gpus} 张 ({p.phase})")
+            for p in entry["pending"]:
+                lines.append(f"              排队: {p.namespace}/{p.name} 要 {p.gpus} 张")
+    return "\n".join(lines)

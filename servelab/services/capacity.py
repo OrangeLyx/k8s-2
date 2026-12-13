@@ -1,4 +1,4 @@
-"""GPU 容量 API（读真实集群，不是 mock）。端口 8701。
+"""GPU 容量 API（读真实集群，不是 mock）。端口 8701：python -m servelab serve capacity
 
   GET /capacity                                  每种卡的总数 / 已用 / 空闲 / 排队
   GET /capacity/{gpu_product}?gpus_per_replica=2 节点明细、谁占着、谁在排队、能放几个副本
@@ -6,23 +6,12 @@
 """
 from __future__ import annotations
 
-import os
-
 from fastapi import FastAPI, HTTPException, Query
-from kubernetes import client, config
 
-from capacity.core import snapshot, summarize
+from servelab.capacity import snapshot, summarize
+from servelab.kube import core
 
 app = FastAPI(title="GPU Capacity API")
-_core = None
-
-
-def core():
-    global _core
-    if _core is None:
-        config.load_kube_config(context=os.getenv("KUBE_CONTEXT", "kind-ml-serve"))
-        _core = client.CoreV1Api()
-    return _core
 
 
 @app.get("/healthz")

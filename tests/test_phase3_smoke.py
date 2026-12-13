@@ -2,11 +2,12 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from compat import fake_runtime
-from compat.matrix import Matrix
-from compat.smoke import UNKNOWN, ensure, job_manifest, key_of
-from compat.static import FAIL, PASS, WARN, check_image_node, load_images, load_nodes
-from mock_registry import app as app_module
+from servelab.compat import fake_runtime
+from servelab.compat.matrix import Matrix
+from servelab.compat.smoke import UNKNOWN, ensure, job_manifest, key_of
+from servelab.compat.static import FAIL, PASS, WARN, check_image_node
+from servelab.data import load_images, load_nodes
+from servelab.services import registry as app_module
 
 IMAGES = {i["tag"]: i for i in load_images()}
 NODES = load_nodes()
@@ -40,7 +41,7 @@ def test_real_error_messages():
 
 
 def test_api_hides_truth(monkeypatch):
-    from mock_registry import k8s_images
+    from servelab.services import node_images as k8s_images
     monkeypatch.setattr(k8s_images, "nodes_with_image", lambda ref: [])
     body = TestClient(app_module.app).get(f"/images/{IMAGES['0.10.1-cu129']['digest']}").json()
     assert "_truth" not in body

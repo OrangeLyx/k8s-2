@@ -2,12 +2,13 @@
 # 1) 在本机 Docker 里构建 images.json 里的所有镜像
 # 2) 按 data/node-cache.json，把其中一部分"预先缓存"到指定节点，让 node.status.images 里有真实记录
 #
-# 真的 vllm 镜像十几 GB，这里不下载。每个镜像都是同一个"假推理服务"（fake_server/），
+# 真的 vllm 镜像十几 GB，这里不下载。每个镜像都是同一个"假推理服务"（本目录的 server.py），
 # 名字和 images.json 完全一样，LABEL 就是 images.json 里的 labels
 # （演示业界做法：依赖信息写进镜像 config，docker inspect 就能看到）。
 # 没有预缓存的镜像，部署时由 deployer 用 kind load 模拟"从镜像仓库拉取"。可重复执行。
 set -euo pipefail
-cd "$(dirname "$0")"
+HERE="$(cd "$(dirname "$0")" && pwd)"
+cd "$HERE/../.."     # 项目根目录
 CLUSTER=ml-serve
 
 echo "构建镜像..."
@@ -17,7 +18,7 @@ for ref in $(jq -r '.images[] | "\(.repository):\(.tag)"' data/images.json); do
   while IFS= read -r kv; do args+=(--label "$kv"); done < <(
     jq -r --arg r "$repo" --arg t "$tag" '.images[] | select(.repository==$r and .tag==$t) |
       .labels | to_entries[] | "\(.key)=\(.value)"' data/images.json)
-  docker build -q -t "$ref" "${args[@]}" ../fake_server >/dev/null
+  docker build -q -t "$ref" "${args[@]}" "$HERE" >/dev/null
   echo "  $ref"
 done
 

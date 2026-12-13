@@ -13,7 +13,8 @@
 """
 import pytest
 
-from compat.static import FAIL, PASS, WARN, check, check_image_node, load_images, load_models, load_nodes
+from servelab.compat.static import FAIL, PASS, WARN, check, check_image_node
+from servelab.data import load_images, load_models, load_nodes
 
 IMAGES = {i["tag"]: i for i in load_images()}
 NODES = load_nodes()          # {gpu_product: labels}

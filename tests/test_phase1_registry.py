@@ -3,9 +3,10 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from mock_registry import app as app_module
-from mock_registry import k8s_images
-from resolver import RegistryClient, RegistryError, resolve
+from servelab.httpclient import RegistryClient, RegistryError
+from servelab.resolver import resolve
+from servelab.services import node_images as k8s_images
+from servelab.services import registry as app_module
 
 VLLM_063 = "registry.internal/serving/vllm:0.6.3-cu124"
 

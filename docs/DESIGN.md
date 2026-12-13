@@ -342,19 +342,45 @@ for 每个 (镜像, 节点组):
 
 ---
 
-## 7. 目录规划
+## 7. 目录
+
+第 6 节的 prompt 是当时的写法，代码整理后的位置如下（同 README）：
 
 ```text
-ml-serving-lab/
-  README.md
-  docs/DESIGN.md       本文件
-  cluster/             异构假 GPU 脚本
-  mock_registry/       FastAPI mock + data/*.json
-  compat/              static.py, smoke.py, matrix.db
-  planner.py
-  deployer.py
-  fake_server/         模拟推理服务（可配置加载时间和失败）
-  cli.py
-  tests/
-  experiments/         场景脚本 + 真实输出
+servelab/                    所有 Python 代码，唯一入口：python -m servelab <命令>
+  __main__.py                命令行
+  config.py                  集群名、端口、namespace 等配置，只写一处
+  data.py                    读 data/*.json 和 cluster/gpu-nodes.json
+  kube.py                    K8s 客户端（共用一份连接）
+  httpclient.py              带重试的 HTTP 客户端
+  log.py                     带时间戳的输出
+  services/                  两个 HTTP API
+    registry.py              mock 模型 / 镜像仓库（:8700）
+    node_images.py           从 node.status.images 读节点镜像缓存
+    capacity.py              GPU 容量 API（:8701）
+    __init__.py              自动启动 / 关闭 API
+  resolver.py                ① 镜像在哪、要不要下载
+  compat/                    ② 兼容检查
+    static.py                静态检查（只看 label）
+    smoke.py                 冒烟测试 Job
+    matrix.py                兼容矩阵（SQLite 缓存）
+    fake_runtime.py          模拟的 CUDA 运行时（在冒烟测试 Pod 里运行）
+  capacity.py                ③ 容量计算（按调度器的算法）
+  planner.py                 把 ①②③ 串起来，输出部署方案
+  deploy/                    ④ 部署
+    manifests.py             生成 Deployment / Service（纯函数）
+    k8s.py                   提交、删除、查 Pod / 日志 / 事件
+    watch.py                 监控到 Ready，或者诊断失败原因
+    deployer.py              主流程：方案 → 分发镜像 → 提交 → 监控 → 回滚
+  drills.py                  故障演练
+data/                        模型 / 镜像元数据 / 节点预缓存（模拟公司的元数据库）
+images/fake-server/          假推理服务镜像 + 构建和预缓存脚本
+cluster/                     kind 集群 + 假 GPU 脚本，gpu-nodes.json 是节点的唯一定义
+tests/                       pytest，不需要集群
+experiments/                 每个阶段在真实集群上的原始输出
+docs/                        设计文档、面试手册
+.cache/                      运行时生成的兼容矩阵（不进 git）
 ```
+
+**依赖方向**（只能从上往下 import）：`__main__` / `drills` → `deploy` → `planner` → `resolver` / `compat` / `capacity` → `data` / `kube` / `httpclient` / `config`。
+`services/` 是独立运行的 API 进程，流水线只通过 HTTP 访问它们（和生产环境一样）。

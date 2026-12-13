@@ -1,4 +1,4 @@
-"""③ Planner：把所有检查串起来，输出部署方案（Phase 5 的 Deployer 按方案执行）。
+"""③ Planner：把所有检查串起来，输出部署方案（deploy/ 按方案执行）。
 
   1. 读模型和人定的 placement（卡型、每副本卡数、副本数、不足时的策略）   ← registry API
   2. 容量检查：这种卡现在能放几个副本                                       ← capacity API（实时）
@@ -8,22 +8,14 @@
   5. 输出方案 + decision log
 
 不自动换卡：卡型由人决定，卡不够或者没有兼容镜像都如实报告。
-
-用法：
-  python planner.py llama-3-8b-instruct
-  python planner.py llama-3-8b-instruct --json
-  python planner.py mistral-7b-instruct --no-smoke     # 只用缓存和静态检查
 """
 from __future__ import annotations
 
-import argparse
-import json
-import sys
-
-from compat.matrix import Matrix
-from compat.smoke import UNKNOWN, ensure
-from compat.static import _RANK, FAIL, PASS, check
-from resolver import RegistryClient, RegistryError, resolve
+from servelab.compat.matrix import Matrix
+from servelab.compat.smoke import UNKNOWN, ensure
+from servelab.compat.static import FAIL, PASS, RANK, check
+from servelab.httpclient import RegistryClient, RegistryError
+from servelab.resolver import resolve
 
 MODEL_CHECKS = ("framework", "dtype", "memory")
 
@@ -96,7 +88,7 @@ def plan(model_name: str, reg: RegistryClient, cap: RegistryClient, matrix: Matr
             log.append(f"static FAIL {cand['ref']}: {st.reasons(FAIL)}")
             continue
         pull = min(loc["pull_seconds"] for loc in cand["per_node"].values())
-        ranked.append((_RANK[st.status], pull, cand, image, st))
+        ranked.append((RANK[st.status], pull, cand, image, st))
     ranked.sort(key=lambda x: (x[0], x[1]))
 
     chosen, fallback = None, None
@@ -119,7 +111,7 @@ def plan(model_name: str, reg: RegistryClient, cap: RegistryClient, matrix: Matr
 
     cand, image, st, v = chosen
     model_level = [ch for ch in st.checks if ch.name in MODEL_CHECKS]
-    final = max([ch.status for ch in model_level] + [PASS], key=_RANK.__getitem__)
+    final = max([ch.status for ch in model_level] + [PASS], key=RANK.__getitem__)
     if not verified:
         log.append(f"⚠ {cand['ref']} 未经冒烟测试验证（{v.reason}），只有静态结论")
     out["image"] = {
@@ -152,30 +144,3 @@ def print_plan(pl: dict) -> None:
             print(f"      {node}: {loc['action']} {loc['pull_seconds']}s")
         for w in img["warnings"]:
             print(f"      warning: {w}")
-
-
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("model")
-    ap.add_argument("--registry", default="http://127.0.0.1:8700")
-    ap.add_argument("--capacity", default="http://127.0.0.1:8701")
-    ap.add_argument("--no-smoke", action="store_true")
-    ap.add_argument("--json", action="store_true")
-    args = ap.parse_args()
-    runner = None
-    if not args.no_smoke:
-        from compat.smoke import JobRunner
-        runner = JobRunner(log=lambda m: print(m, file=sys.stderr))
-    try:
-        pl = plan(args.model, RegistryClient(args.registry), RegistryClient(args.capacity), Matrix(), runner)
-    except RegistryError as e:
-        print(f"ERROR: {e}  （先启动 make registry 和 make capacity）", file=sys.stderr)
-        return 1
-    print(json.dumps(pl, indent=2, ensure_ascii=False) if args.json else "", end="")
-    if not args.json:
-        print_plan(pl)
-    return 0
-
-
-if __name__ == "__main__":
-    sys.exit(main())

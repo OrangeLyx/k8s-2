@@ -12,7 +12,7 @@ import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 
-DEFAULT_DB = Path(__file__).resolve().parent / "matrix.db"
+from servelab.config import MATRIX_DB
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS compat_result (
@@ -30,7 +30,8 @@ CREATE TABLE IF NOT EXISTS compat_result (
 
 
 class Matrix:
-    def __init__(self, path: Path | str = DEFAULT_DB):
+    def __init__(self, path: Path | str = MATRIX_DB):
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(str(path))
         self.db.row_factory = sqlite3.Row
         self.db.execute(SCHEMA)

@@ -6,22 +6,18 @@
 结果三种：PASS（放心用）、WARN（能跑，但有代价或风险）、FAIL（跑不了）。
 所有检查都会跑完，不会遇到第一个 FAIL 就停，方便人一次看清全部问题。
 
-用法：
-  python -m compat.static llama-3-8b-instruct    # 人选的卡上，每个镜像能不能用
-  python -m compat.static --matrix               # 镜像 × 卡型 的硬件兼容矩阵
+命令行：python -m servelab compat [模型名]
 """
 from __future__ import annotations
 
-import argparse
-import json
 from dataclasses import dataclass, field
-from pathlib import Path
 
 from packaging.version import Version
 
-ROOT = Path(__file__).resolve().parent.parent
+from servelab.data import SHORT, load_images, load_models, load_nodes, short_ref
+
 PASS, WARN, FAIL = "PASS", "WARN", "FAIL"
-_RANK = {PASS: 0, WARN: 1, FAIL: 2}
+RANK = {PASS: 0, WARN: 1, FAIL: 2}
 
 # 每种数据类型需要的最低 compute capability，以及镜像要声明支持的 feature（None = 不需要）
 DTYPE_RULES = {
@@ -52,11 +48,11 @@ class Result:
 
     @property
     def status(self) -> str:
-        return max((c.status for c in self.checks), key=_RANK.__getitem__, default=PASS)
+        return max((c.status for c in self.checks), key=RANK.__getitem__, default=PASS)
 
     def reasons(self, at_least: str = WARN) -> str:
         return "; ".join(f"{c.name}: {c.reason}" for c in self.checks
-                         if _RANK[c.status] >= _RANK[at_least])
+                         if RANK[c.status] >= RANK[at_least])
 
 
 # ---------------------------------------------------------------------------
@@ -222,40 +218,19 @@ def check(model: dict, image: dict, node_labels: dict) -> Result:
 def rank_images(model: dict, images: list[dict], node_labels: dict) -> list[tuple[dict, Result]]:
     """人选的卡上，可用镜像按 PASS > WARN 排序（FAIL 排在最后，保留下来用于解释原因）。"""
     results = [(img, check(model, img, node_labels)) for img in images]
-    return sorted(results, key=lambda x: (_RANK[x[1].status], len(x[1].reasons())))
+    return sorted(results, key=lambda x: (RANK[x[1].status], len(x[1].reasons())))
 
 
 # ---------------------------------------------------------------------------
-# 数据加载（直接读 JSON，不需要集群和 API）
+# 打印
 # ---------------------------------------------------------------------------
-
-def load_images() -> list[dict]:
-    return json.loads((ROOT / "mock_registry/data/images.json").read_text())["images"]
-
-
-def load_models() -> list[dict]:
-    return json.loads((ROOT / "mock_registry/data/models.json").read_text())["models"]
-
-
-def load_nodes() -> dict[str, dict]:
-    """{gpu_product: labels}，同一种卡的节点 label 都一样，取一份就行。"""
-    spec = json.loads((ROOT / "cluster/gpu-nodes.json").read_text())["nodes"]
-    return {n["labels"]["nvidia.com/gpu.product"]: n["labels"] for n in spec.values()}
-
-
-# ---------------------------------------------------------------------------
-# 命令行
-# ---------------------------------------------------------------------------
-
-SHORT = {"Tesla-T4": "T4", "NVIDIA-A100-SXM4-80GB": "A100", "NVIDIA-H100-80GB-HBM3": "H100", "NVIDIA-GB300": "GB300"}
-
 
 def print_matrix() -> None:
     nodes = load_nodes()
     print(f"{'image':<36}" + "".join(f"{SHORT.get(g, g):<8}" for g in nodes))
     for img in load_images():
         cells = [check_image_node(img, labels).status for labels in nodes.values()]
-        print(f"{img['repository'].split('/')[-1] + ':' + img['tag']:<36}" + "".join(f"{c:<8}" for c in cells))
+        print(f"{short_ref(img):<36}" + "".join(f"{c:<8}" for c in cells))
 
 
 def print_model(name: str) -> int:
@@ -267,7 +242,7 @@ def print_model(name: str) -> int:
     print(f"model {name}  →  人选的卡: {gpu}")
     ranked = rank_images(model, load_images(), load_nodes()[gpu])
     for img, r in ranked:
-        tag = f"{img['repository'].split('/')[-1]}:{img['tag']}"
+        tag = short_ref(img)
         extra = "".join([f"  dtype={r.dtype}" if r.dtype else "", f"  variant={r.variant}" if r.variant else ""])
         print(f"\n  [{r.status}] {tag}{extra if r.status != FAIL else ''}")
         for c in r.checks:
@@ -280,18 +255,3 @@ def print_model(name: str) -> int:
     else:
         print(f"没有可用镜像：人选的 {gpu} 上所有镜像都不兼容（不会自动换卡）")
     return 0
-
-
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("model", nargs="?")
-    ap.add_argument("--matrix", action="store_true")
-    args = ap.parse_args()
-    if args.matrix or not args.model:
-        print_matrix()
-        return 0
-    return print_model(args.model)
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

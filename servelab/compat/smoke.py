@@ -5,16 +5,10 @@
       缓存命中  → 直接返回
       否则      → 提交 K8s Job 真跑一次，确定性结果写入缓存
 
-用法：
-  python -m compat.smoke all            # 对所有静态检查没 FAIL 的组合跑冒烟测试（并行提交）
-  python -m compat.smoke all --flake 0.5  # 注入基础设施故障，观察重试
-  python -m compat.smoke show           # 静态结论 vs 冒烟测试结论 对比
-  python -m compat.smoke run vllm:0.10.1-cu129 A100 [--force] [--no-cache]
-  python -m compat.smoke clear          # 清空缓存
+命令行：python -m servelab smoke all|run|show|clear
 """
 from __future__ import annotations
 
-import argparse
 import json
 import random
 import string
@@ -22,10 +16,14 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from compat.matrix import Matrix
-from compat.static import FAIL, PASS, SHORT, WARN, Result, check_image_node, load_images, load_nodes
+from kubernetes.client.rest import ApiException
 
-NAMESPACE = "compat"
+from servelab import kube
+from servelab.compat.matrix import Matrix
+from servelab.compat.static import FAIL, PASS, WARN, Result, check_image_node
+from servelab.config import GPU_PRODUCT_LABEL, GPU_TOLERATION, SMOKE_NS as NAMESPACE
+from servelab.data import SHORT, image_ref, load_images, load_nodes, short_ref
+
 RUNNER_IMAGE = "python:3.12-alpine"
 CONFIGMAP = "smoke-runtime"
 DEADLINE_S = 180
@@ -43,12 +41,8 @@ class Verdict:
     duration_s: float | None = None
 
 
-def short_ref(image: dict) -> str:
-    return f"{image['repository'].split('/')[-1]}:{image['tag']}"
-
-
 def key_of(image: dict, node_labels: dict) -> tuple[str, str, int]:
-    return image["digest"], node_labels["nvidia.com/gpu.product"], int(node_labels["nvidia.com/cuda.driver.major"])
+    return image["digest"], node_labels[GPU_PRODUCT_LABEL], int(node_labels["nvidia.com/cuda.driver.major"])
 
 
 # ---------------------------------------------------------------------------
@@ -62,7 +56,7 @@ def job_name(image: dict, gpu: str) -> str:
 
 
 def job_manifest(name: str, image: dict, node_labels: dict, flake_rate: float = 0.0) -> dict:
-    gpu = node_labels["nvidia.com/gpu.product"]
+    gpu = node_labels[GPU_PRODUCT_LABEL]
     return {
         "apiVersion": "batch/v1",
         "kind": "Job",
@@ -83,8 +77,8 @@ def job_manifest(name: str, image: dict, node_labels: dict, flake_rate: float = 
                 "metadata": {"labels": {"app": "smoke"}},
                 "spec": {
                     "restartPolicy": "Never",  # podFailurePolicy 要求 Never
-                    "nodeSelector": {"nvidia.com/gpu.product": gpu},
-                    "tolerations": [{"key": "nvidia.com/gpu", "operator": "Exists", "effect": "NoSchedule"}],
+                    "nodeSelector": {GPU_PRODUCT_LABEL: gpu},
+                    "tolerations": [GPU_TOLERATION],
                     "containers": [{
                         "name": "smoke",
                         "image": RUNNER_IMAGE,
@@ -114,23 +108,16 @@ def job_manifest(name: str, image: dict, node_labels: dict, flake_rate: float = 
 # ---------------------------------------------------------------------------
 
 class JobRunner:
-    def __init__(self, context: str = "kind-ml-serve", flake_rate: float = 0.0, log=print):
-        from kubernetes import client, config
-        config.load_kube_config(context=context)
-        self.core, self.batch = client.CoreV1Api(), client.BatchV1Api()
+    def __init__(self, flake_rate: float = 0.0, log=print):
+        self.core, self.batch = kube.core(), kube.batch()
         self.flake_rate, self.log = flake_rate, log
         self._prepared = False
 
     def _prepare(self) -> None:
         """建 namespace 和装着 fake_runtime.py 的 ConfigMap（幂等）。"""
-        from kubernetes.client.rest import ApiException
         if self._prepared:
             return
-        try:
-            self.core.create_namespace({"metadata": {"name": NAMESPACE}})
-        except ApiException as e:
-            if e.status != 409:
-                raise
+        kube.ensure_namespace(NAMESPACE)
         cm = {"metadata": {"name": CONFIGMAP}, "data": {"fake_runtime.py": RUNTIME_SRC.read_text()}}
         try:
             self.core.create_namespaced_config_map(NAMESPACE, cm)
@@ -142,7 +129,7 @@ class JobRunner:
 
     def submit(self, image: dict, node_labels: dict) -> str:
         self._prepare()
-        name = job_name(image, node_labels["nvidia.com/gpu.product"])
+        name = job_name(image, node_labels[GPU_PRODUCT_LABEL])
         # 模拟"真实运行"：用 images.json 里的完整记录（含 _truth），而不是调用方给的（API 已去掉 _truth）
         real = next((i for i in load_images() if i["digest"] == image["digest"]), image)
         self.batch.create_namespaced_job(NAMESPACE, job_manifest(name, real, node_labels, self.flake_rate))
@@ -253,14 +240,14 @@ def ensure_many(pairs: list[tuple[dict, dict]], matrix: Matrix, runner: JobRunne
 # 命令行
 # ---------------------------------------------------------------------------
 
-def _find_image(ref: str) -> dict:
+def find_image(ref: str) -> dict:
     for img in load_images():
-        if short_ref(img) == ref or f"{img['repository']}:{img['tag']}" == ref:
+        if ref in (short_ref(img), image_ref(img)):
             return img
     raise SystemExit(f"unknown image {ref}")
 
 
-def _find_gpu(name: str) -> dict:
+def find_gpu(name: str) -> dict:
     nodes = load_nodes()
     for gpu, labels in nodes.items():
         if name in (gpu, SHORT.get(gpu)):
@@ -268,7 +255,7 @@ def _find_gpu(name: str) -> dict:
     raise SystemExit(f"unknown gpu {name}, choose from {', '.join(SHORT.values())}")
 
 
-def cmd_show(matrix: Matrix) -> None:
+def print_show(matrix: Matrix) -> None:
     nodes = load_nodes()
     print(f"{'image':<26}" + "".join(f"{SHORT[g]:<20}" for g in nodes))
     print(f"{'':<26}" + "".join(f"{'静态 → 实测':<17}" for _ in nodes))
@@ -287,49 +274,23 @@ def cmd_show(matrix: Matrix) -> None:
               f"{r['reason']}  [{r['duration_s']}s, {r['job']}]")
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = ap.add_subparsers(dest="cmd", required=True)
-    p_all = sub.add_parser("all")
-    p_all.add_argument("--flake", type=float, default=0.0)
-    p_all.add_argument("--no-cache", action="store_true")
-    p_run = sub.add_parser("run")
-    p_run.add_argument("image")
-    p_run.add_argument("gpu")
-    p_run.add_argument("--force", action="store_true", help="静态 FAIL 也跑，看真实报错")
-    p_run.add_argument("--no-cache", action="store_true")
-    p_run.add_argument("--flake", type=float, default=0.0)
-    sub.add_parser("show")
-    sub.add_parser("clear")
-    args = ap.parse_args()
-    matrix = Matrix()
-
-    if args.cmd == "show":
-        cmd_show(matrix)
-    elif args.cmd == "clear":
-        matrix.clear()
-        print("cache cleared")
-    elif args.cmd == "run":
-        img, labels = _find_image(args.image), _find_gpu(args.gpu)
-        runner = JobRunner(flake_rate=args.flake)
-        t = time.time()
-        v = ensure(img, labels, matrix, runner, force=args.force, use_cache=not args.no_cache)
-        print(f"{v.status}  (source={v.source}, {time.time() - t:.1f}s)  {v.reason}")
-    elif args.cmd == "all":
-        runner = JobRunner(flake_rate=args.flake)
-        pairs = [(img, labels) for img in load_images() for labels in load_nodes().values()
-                 if check_image_node(img, labels).status != FAIL]
-        print(f"{len(pairs)} 个组合静态检查没有 FAIL，需要冒烟测试确认：")
-        t = time.time()
-        verdicts = ensure_many(pairs, matrix, runner, use_cache=not args.no_cache)
-        print()
-        for (img, labels), v in zip(pairs, verdicts):
-            gpu = SHORT[labels["nvidia.com/gpu.product"]]
-            print(f"  {short_ref(img):<26} @ {gpu:<6} static={v.static.status if v.static else '-':<5} "
-                  f"→ {v.status:<7} [{v.source}] {v.reason}")
-        print(f"\n总耗时 {time.time() - t:.1f}s")
-    return 0
+def run_one(image: str, gpu: str, force: bool = False, use_cache: bool = True, flake: float = 0.0) -> None:
+    img, labels = find_image(image), find_gpu(gpu)
+    t = time.time()
+    v = ensure(img, labels, Matrix(), JobRunner(flake_rate=flake), force=force, use_cache=use_cache)
+    print(f"{v.status}  (source={v.source}, {time.time() - t:.1f}s)  {v.reason}")
 
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+def run_all(use_cache: bool = True, flake: float = 0.0) -> None:
+    runner = JobRunner(flake_rate=flake)
+    pairs = [(img, labels) for img in load_images() for labels in load_nodes().values()
+             if check_image_node(img, labels).status != FAIL]
+    print(f"{len(pairs)} 个组合静态检查没有 FAIL，需要冒烟测试确认：")
+    t = time.time()
+    verdicts = ensure_many(pairs, Matrix(), runner, use_cache=use_cache)
+    print()
+    for (img, labels), v in zip(pairs, verdicts):
+        gpu = SHORT[labels[GPU_PRODUCT_LABEL]]
+        print(f"  {short_ref(img):<26} @ {gpu:<6} static={v.static.status if v.static else '-':<5} "
+              f"→ {v.status:<7} [{v.source}] {v.reason}")
+    print(f"\n总耗时 {time.time() - t:.1f}s")

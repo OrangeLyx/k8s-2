@@ -4,13 +4,13 @@ from types import SimpleNamespace as NS
 import pytest
 from fastapi.testclient import TestClient
 
-from capacity.core import NodeCap, PodUse, fit, snapshot, summarize
-from compat.matrix import Matrix
-from compat.static import load_nodes
-from mock_registry import app as app_module
-from mock_registry import k8s_images
-from planner import decide_replicas, plan
-from resolver import RegistryClient, RegistryError
+from servelab.capacity import NodeCap, PodUse, fit, snapshot, summarize
+from servelab.compat.matrix import Matrix
+from servelab.data import load_nodes
+from servelab.httpclient import RegistryClient, RegistryError
+from servelab.planner import decide_replicas, plan
+from servelab.services import node_images as k8s_images
+from servelab.services import registry as app_module
 
 NODES = load_nodes()
 A100, H100 = "NVIDIA-A100-SXM4-80GB", "NVIDIA-H100-80GB-HBM3"

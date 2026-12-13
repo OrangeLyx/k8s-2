@@ -5,24 +5,13 @@ kubelet 会把节点上的镜像列表汇报到 node.status.images（每项有 n
 """
 from __future__ import annotations
 
-import os
 import time
 
-from kubernetes import client, config
+from servelab.kube import core
 
-CONTEXT = os.getenv("KUBE_CONTEXT", "kind-ml-serve")
 TTL_SECONDS = 5
 
-_api: client.CoreV1Api | None = None
 _cache: tuple[float, dict[str, set[str]]] | None = None
-
-
-def _core() -> client.CoreV1Api:
-    global _api
-    if _api is None:
-        config.load_kube_config(context=CONTEXT)
-        _api = client.CoreV1Api()
-    return _api
 
 
 def node_images() -> dict[str, set[str]]:
@@ -31,7 +20,7 @@ def node_images() -> dict[str, set[str]]:
     if _cache and time.monotonic() - _cache[0] < TTL_SECONDS:
         return _cache[1]
     result = {}
-    for node in _core().list_node(_request_timeout=3).items:
+    for node in core().list_node(_request_timeout=3).items:
         names = set()
         for img in node.status.images or []:
             names.update(img.names or [])

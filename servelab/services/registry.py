@@ -1,4 +1,4 @@
-"""Mock 模型仓库 + 镜像仓库。
+"""Mock 模型仓库 + 镜像仓库。端口 8700：python -m servelab serve registry
 
   GET /models                      模型列表
   GET /models/{name}               模型需求 + 人定的 placement（用什么卡、几张、几个副本）
@@ -7,26 +7,24 @@
 
 镜像元数据（labels）是假的，存在 data/images.json 里，模拟公司内部的镜像元数据库。
 locations 里的 node_cache 是真的：从 K8s 的 node.status.images 读出来
-（seed_cache.sh 事先把镜像 kind load 到了某些节点上）。
+（images/fake-server/build-and-seed.sh 事先把镜像 kind load 到了某些节点上）。
 
 故障注入：每个接口都支持 ?fail_rate=0.3（30% 概率返回 503）和 ?latency_ms=500，
 也可以用环境变量 MOCK_FAIL_RATE / MOCK_LATENCY_MS 设置默认值。用来练客户端重试。
 """
 from __future__ import annotations
 
-import json
 import os
 import random
 import time
-from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 
-from mock_registry import k8s_images
+from servelab.data import image_ref, load_images, load_models
+from servelab.services import node_images
 
-DATA = Path(__file__).parent / "data"
-MODELS = {m["name"]: m for m in json.loads((DATA / "models.json").read_text())["models"]}
-IMAGES = {i["digest"]: i for i in json.loads((DATA / "images.json").read_text())["images"]}
+MODELS = {m["name"]: m for m in load_models()}
+IMAGES = {i["digest"]: i for i in load_images()}
 
 # 拉取速度（MB/s），用来估算下载时间。区域镜像仓库在同机房，源仓库要跨地域。
 MIRROR_MBPS = 500
@@ -44,10 +42,6 @@ def chaos(
         time.sleep(latency_ms / 1000)
     if random.random() < fail_rate:
         raise HTTPException(503, "injected failure")
-
-
-def image_ref(img: dict) -> str:
-    return f"{img['repository']}:{img['tag']}"
 
 
 def pull_seconds(size_gb: float, mbps: int) -> int:
@@ -107,7 +101,7 @@ def get_image(digest: str, node: str | None = None):
 
     warnings = []
     try:
-        cached_on = k8s_images.nodes_with_image(image_ref(img))
+        cached_on = node_images.nodes_with_image(image_ref(img))
     except Exception as e:  # 集群连不上时照样返回，只是没有节点缓存信息
         cached_on, warnings = [], [f"cannot read node cache from k8s: {e.__class__.__name__}"]
     if node:

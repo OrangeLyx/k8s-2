@@ -1,8 +1,8 @@
 """Phase 5 测试：Deployment 定义。监控和回滚在真实集群上验证（experiments/05-deploy）。"""
 import re
 
-from compat.static import load_models
-from deployer import LIVENESS, PROBE_PERIOD, k8s_name, manifests
+from servelab.data import load_models
+from servelab.deploy.manifests import LIVENESS, PROBE_PERIOD, k8s_name, manifests
 
 MODEL = next(m for m in load_models() if m["name"] == "llama-3-8b-instruct")
 PLAN = {

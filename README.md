@@ -39,37 +39,39 @@ make nodes    # 查看每个节点的 GPU 型号、显存、compute capability�
 make gpu      # 改了 gpu-nodes.json 之后，重新设置假 GPU
 make clean    # 删除集群
 
-# Phase 1（Python 部分需要 venv）
+# Python 部分需要 venv。所有命令都是 python -m servelab <命令> 的简写；
+# 需要 registry / capacity API 的命令会自动在后台启动它们，不用再开多个终端
 make venv                              # 建 .venv 并安装 requirements.txt
-make seed                              # 把标记镜像缓存到指定节点（不下载大镜像）
-make registry                          # 前台启动 mock API，端口 8700
-make resolve MODEL=llama-3-8b-instruct # 另开一个终端运行
+make seed                              # 构建假推理服务镜像，缓存到指定节点
 make test
+
+# Phase 1
+make resolve MODEL=llama-3-8b-instruct
 
 # Phase 2
 make matrix                            # 镜像 × 卡型 的硬件兼容矩阵
 make compat MODEL=qwen2.5-7b-instruct  # 人选的卡上，每个镜像能不能用、为什么
 
 # Phase 3 / 4
-make smoke                             # 冒烟测试（提交 K8s Job，结果存进 compat/matrix.db）
+make smoke                             # 冒烟测试（提交 K8s Job，结果存进 .cache/compat-matrix.db）
 make smoke-show                        # 静态结论 vs 实测结论
-make capacity                          # 前台启动容量 API，端口 8701（另开终端）
 make watch                             # 实时查看 GPU 容量
-make plan MODEL=llama-3-8b-instruct    # 完整决策，需要 registry 和 capacity 都在运行
+make plan MODEL=llama-3-8b-instruct    # 完整决策，不部署
 
-# Phase 5（需要 registry 和 capacity 都在运行）
+# Phase 5
 make deploy MODEL=llama-3-8b-instruct
 make deploy MODEL=llama-3-70b-instruct ARGS=--no-startup-probe   # 观察 CrashLoop
 make deploy MODEL=qwen2.5-7b-instruct ARGS=--race                # 检查之后卡被抢
 make status
 make undeploy MODEL=llama-3-8b-instruct
 
-# Phase 6：一条命令，自动启动和关闭两个 API
-make e2e MODEL=llama-3-8b-instruct
+# Phase 6
 make drill NAME=registry               # 镜像仓库 30% 返回 503
 make drill NAME=image-pull             # 镜像拉不下来
 make drill NAME=node-down              # 停掉 H100 节点（约 90 秒）
 ```
+
+> `experiments/*/output.txt` 是当时的原始输出，里面的命令是整理代码之前的旧写法（比如 `python deployer.py`），对应关系见下面的“目录”一节。
 
 节点信息只在 [`cluster/gpu-nodes.json`](cluster/gpu-nodes.json) 一个地方定义，`setup-gpu.sh` 和后面阶段的代码都读这个文件。
 用 JSON 而不是 YAML，是因为 bash 里可以直接用 `jq`、Python 用标准库就能读，不需要额外安装依赖。
@@ -106,7 +108,7 @@ preemption: 0/5 nodes are available: 5 Preemption is not helpful ← 占卡的 P
 
 ## Phase 1 结果
 
-**Mock API**（`mock_registry/app.py`，端口 8700）：
+**Mock API**（`servelab/services/registry.py`，端口 8700）：
 
 | 接口 | 返回 |
 |---|---|
@@ -121,7 +123,7 @@ preemption: 0/5 nodes are available: 5 Preemption is not helpful ← 占卡的 P
 | 信息 | 真假 | 来源 |
 |---|---|---|
 | 镜像元数据（CUDA、arch_list、框架版本） | 假 | `data/images.json`，模拟公司内部的镜像元数据库 |
-| 镜像的 OCI LABEL | **真** | `seed_cache.sh` 造的标记镜像（`FROM scratch` + LABEL），`docker inspect` 能看到 |
+| 镜像的 OCI LABEL | **真** | `images/fake-server/build-and-seed.sh` 造的标记镜像（`FROM scratch` + LABEL），`docker inspect` 能看到 |
 | 节点缓存（node_cache） | **真** | `kind load --nodes` 加载到指定节点，K8s 在 `node.status.images` 里如实汇报 |
 | 镜像仓库 / 源仓库的拉取时间 | 假 | 按镜像大小估算：区域镜像仓库 500MB/s，源仓库 50MB/s |
 
@@ -203,7 +205,7 @@ preemption: 0/5 nodes are available: 5 Preemption is not helpful ← 占卡的 P
 
 ## Phase 4 结果：容量 API + Planner
 
-**容量 API**（`capacity/api.py`，端口 8701）读真实集群，按调度器的算法算：已用 = 已绑定到节点、还没结束的 Pod 的 GPU requests 之和。
+**容量 API**（`servelab/services/capacity.py`，端口 8701）读真实集群，按调度器的算法算：已用 = 已绑定到节点、还没结束的 Pod 的 GPU requests 之和。
 除了总空闲数，还会给出**单节点最大空闲**，因为一个副本不能跨节点（碎片化：两台各空 1 张，放不下一个要 2 张卡的副本）。
 
 **Planner 的顺序**：容量（便宜，毫秒级）→ 冒烟测试（贵，占 GPU、花几秒到几十秒）。卡不够且策略是 reject 时，直接停止，不做冒烟测试。
@@ -222,7 +224,7 @@ preemption: 0/5 nodes are available: 5 Preemption is not helpful ← 占卡的 P
 
 ## Phase 5 结果：部署
 
-6 个镜像都换成了**能运行的假推理服务**（`fake_server/`）：名字和 LABEL 不变，启动后先"加载模型" `LOAD_TIME` 秒，这期间端口不监听，和 vLLM 一样。模型加载时间按 0.1 倍缩短。
+6 个镜像都换成了**能运行的假推理服务**（`images/fake-server/`）：名字和 LABEL 不变，启动后先"加载模型" `LOAD_TIME` 秒，这期间端口不监听，和 vLLM 一样。模型加载时间按 0.1 倍缩短。
 
 **Deployer 不重新检查容量**（检查和执行之间总有时间差），而是**以调度器为准**：部署后观察 Pod 状态，有问题就回滚。新建的部署失败就删除，更新失败就恢复成之前的版本。
 原始输出见 [experiments/05-deploy/output.txt](experiments/05-deploy/output.txt)。
@@ -287,12 +289,13 @@ deploy 请求 ─▶ ① Resolver ─▶ ② CompatChecker ─▶ ③ Planner �
 ## 进度
 
 - [x] Phase 0：异构假 GPU 集群（`cluster/`），13/13 项检查通过
-- [x] Phase 1：Mock Model / Image Registry API（`mock_registry/`）+ Resolver（`resolver.py`），12 个测试通过
+- [x] Phase 1：Mock Model / Image Registry API（`services/registry.py`）+ Resolver（`resolver.py`），12 个测试通过
 - [x] Phase 2：静态兼容检查 + 单元测试（`compat/static.py`），42 个测试通过，其中 24 格矩阵是手算的期望值
 - [x] Phase 3：冒烟测试 Job + 兼容性矩阵缓存（`compat/smoke.py`），抓出 3 个静态检查看不到的隐藏缺陷
-- [x] Phase 4：容量 API（`capacity/`，实时读集群）+ Planner（`planner.py`），6 个场景全部符合预期
-- [x] Phase 5：Deployer（`deployer.py`）+ 假推理服务（`fake_server/`），7 个场景全部符合预期，修了 3 个真实 bug
-- [x] Phase 6：端到端 CLI + 3 个故障演练（`cli.py`），修了 2 个只有节点故障才会暴露的问题
+- [x] Phase 4：容量 API（`services/capacity.py`，实时读集群）+ Planner（`planner.py`），6 个场景全部符合预期
+- [x] Phase 5：Deployer（`deploy/`）+ 假推理服务（`images/fake-server/`），7 个场景全部符合预期，修了 3 个真实 bug
+- [x] Phase 6：端到端 CLI + 3 个故障演练（`drills.py`），修了 2 个只有节点故障才会暴露的问题
+- [x] 整理代码结构：所有代码收进 `servelab/` 包，一个命令行入口，配置只写一处
 - [x] 面试手册（[`docs/interview.md`](docs/interview.md)）：13 个主题 + 12 道追问，数字全部来自真实实验
 
 ## 关键实验场景（Phase 4–6 要验证的）
@@ -317,17 +320,43 @@ deploy 请求 ─▶ ① Resolver ─▶ ② CompatChecker ─▶ ③ Planner �
 | kind / K8s | 沿用 ml-scheduling-lab（K8s v1.35.8） |
 | Python | 3.11（FastAPI、kubernetes client、pytest） |
 
-## 目录（规划）
+## 目录
 
 ```text
-cluster/          异构假 GPU 脚本
-mock_registry/    FastAPI mock + data/*.json
-compat/           静态检查、冒烟测试、矩阵缓存
-planner.py        调度决策
-deployer.py       部署与回滚
-fake_server/      模拟推理服务（可配置加载时间和失败）
-cli.py            端到端入口
-tests/
-experiments/      场景脚本 + 真实输出
-docs/             设计文档、面试题
+servelab/                    所有 Python 代码，唯一入口：python -m servelab <命令>
+  __main__.py                命令行
+  config.py                  集群名、端口、namespace 等配置，只写一处
+  data.py                    读 data/*.json 和 cluster/gpu-nodes.json
+  kube.py                    K8s 客户端（共用一份连接）
+  httpclient.py              带重试的 HTTP 客户端
+  log.py                     带时间戳的输出
+  services/                  两个 HTTP API
+    registry.py              mock 模型 / 镜像仓库（:8700）
+    node_images.py           从 node.status.images 读节点镜像缓存
+    capacity.py              GPU 容量 API（:8701）
+    __init__.py              自动启动 / 关闭 API
+  resolver.py                ① 镜像在哪、要不要下载
+  compat/                    ② 兼容检查
+    static.py                静态检查（只看 label）
+    smoke.py                 冒烟测试 Job
+    matrix.py                兼容矩阵（SQLite 缓存）
+    fake_runtime.py          模拟的 CUDA 运行时（在冒烟测试 Pod 里运行）
+  capacity.py                ③ 容量计算（按调度器的算法）
+  planner.py                 把 ①②③ 串起来，输出部署方案
+  deploy/                    ④ 部署
+    manifests.py             生成 Deployment / Service（纯函数）
+    k8s.py                   提交、删除、查 Pod / 日志 / 事件
+    watch.py                 监控到 Ready，或者诊断失败原因
+    deployer.py              主流程：方案 → 分发镜像 → 提交 → 监控 → 回滚
+  drills.py                  故障演练
+data/                        模型 / 镜像元数据 / 节点预缓存（模拟公司的元数据库）
+images/fake-server/          假推理服务镜像 + 构建和预缓存脚本
+cluster/                     kind 集群 + 假 GPU 脚本，gpu-nodes.json 是节点的唯一定义
+tests/                       pytest，不需要集群
+experiments/                 每个阶段在真实集群上的原始输出
+docs/                        设计文档、面试手册
+.cache/                      运行时生成的兼容矩阵（不进 git）
 ```
+
+**依赖方向**（只能从上往下 import）：`__main__` / `drills` → `deploy` → `planner` → `resolver` / `compat` / `capacity` → `data` / `kube` / `httpclient` / `config`。
+`services/` 是独立运行的 API 进程，流水线只通过 HTTP 访问它们（和生产环境一样）。
