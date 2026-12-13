@@ -297,6 +297,7 @@ deploy 请求 ─▶ ① Resolver ─▶ ② CompatChecker ─▶ ③ Planner �
 - [x] Phase 6：端到端 CLI + 3 个故障演练（`drills.py`），修了 2 个只有节点故障才会暴露的问题
 - [x] 整理代码结构：所有代码收进 `servelab/` 包，一个命令行入口，配置只写一处
 - [x] 面试手册（[`docs/interview.md`](docs/interview.md)）：13 个主题 + 12 道追问，数字全部来自真实实验
+- [x] 模拟面试 #1：SRE 视角（[`docs/mock-interview-2026-12-12.md`](docs/mock-interview-2026-12-12.md)），6.5/12
 
 ## 关键实验场景（Phase 4–6 要验证的）
 
